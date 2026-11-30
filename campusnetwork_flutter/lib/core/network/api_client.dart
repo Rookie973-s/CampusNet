@@ -2,23 +2,23 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-const String kApiBase = 'https://campusnetwork-api.onrender.com/api';
-const String kWebOrigin = 'https://campusnetwork-sooty.vercel.app';
+const String kApiBase = 'https://api.campusnetwork.com.ng/api';
+const String kWebOrigin = 'https://campusnetwork.com.ng';
 
 const _kAccessKey = 'cn_access';
 const _kRefreshKey = 'cn_refresh';
 
-const String kApiOrigin = 'https://campusnetwork-api.onrender.com';
+const String kApiOrigin = 'https://api.campusnetwork.com.ng';
 
-/// Ensures any Render media URL (absolute http:// or relative /media/...) always
-/// resolves to a valid HTTPS URL so Android & Web display synced media identically.
+/// Ensures any media URL (absolute http:// or relative /media/...) always
+/// resolves to a valid HTTPS URL so Android, iOS & Web display synced media identically.
 String? normalizeMediaUrl(String? url) {
   if (url == null || url.trim().isEmpty) return null;
   final u = url.trim();
   if (u.startsWith('/')) {
     return '$kApiOrigin$u';
   }
-  if (u.startsWith('http://') && u.contains('onrender.com')) {
+  if (u.startsWith('http://') && (u.contains('onrender.com') || u.contains('campusnetwork.com.ng'))) {
     return 'https://${u.substring(7)}';
   }
   return u;
@@ -42,6 +42,7 @@ String _sanitizeMsg(String raw, String fallback) {
     return 'The connection timed out. Please try again.';
   }
   if (lower.contains('onrender.com') ||
+      lower.contains('campusnetwork.com.ng') ||
       lower.contains('http://') ||
       lower.contains('https://') ||
       lower.contains('dioexception') ||

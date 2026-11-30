@@ -195,7 +195,7 @@ EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="CampusNetwork <no-reply@campusnetwork.edu.ng>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="CampusNetwork <no-reply@campusnetwork.com.ng>")
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
 
 # HTTPS Email APIs (recommended on Render Free Tier where outbound SMTP ports are blocked)

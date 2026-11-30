@@ -50,7 +50,7 @@ function sanitizeErrorText(msg, fallback) {
   if (!msg || typeof msg !== "string") return fallback;
   const trimmed = msg.trim();
   if (
-    /onrender\.com|https?:\/\/|failed to fetch|networkerror|load failed|err_connection|econnrefused|traceback|<!doctype|<html/i.test(trimmed)
+    /onrender\.com|campusnetwork\.com\.ng|https?:\/\/|failed to fetch|networkerror|load failed|err_connection|econnrefused|traceback|<!doctype|<html/i.test(trimmed)
   ) {
     return fallback;
   }

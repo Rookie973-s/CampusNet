@@ -101,7 +101,7 @@ class StudentVerificationApplicationAdmin(admin.ModelAdmin):
     def approve_and_request_payment(self, request, queryset):
         from django.conf import settings as _settings
         from .email_utils import send_platform_email
-        frontend_base = (getattr(_settings, "FRONTEND_URL", "") or "https://campusnetwork-sooty.vercel.app").rstrip("/")
+        frontend_base = (getattr(_settings, "FRONTEND_URL", "") or "https://campusnetwork.com.ng").rstrip("/")
         pay_url = f"{frontend_base}/profile?tab=verification"
         count = 0
         for app in queryset:

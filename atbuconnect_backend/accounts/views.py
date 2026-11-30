@@ -743,7 +743,7 @@ class StudentVerificationDecisionView(APIView):
             from advertising.payments import get_payment_gateway
 
             grant_free = str(request.data.get("grant_free", "")).lower() in ("1", "true", "yes")
-            frontend_base = (getattr(_settings, "FRONTEND_URL", "") or "https://campusnetwork-sooty.vercel.app").rstrip("/")
+            frontend_base = (getattr(_settings, "FRONTEND_URL", "") or "https://campusnetwork.com.ng").rstrip("/")
             pay_url = payment_link or f"{frontend_base}/profile?tab=verification"
 
             needs_payment = (
