@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
 
+from .admin_tenancy import CampusScopedAdminMixin
 from .models import Department, University
 from library.models import AcademicDepartment
 
@@ -80,7 +81,8 @@ class DepartmentAdminForm(forms.ModelForm):
 
 
 @admin.register(Department)
-class DepartmentAdmin(admin.ModelAdmin):
+class DepartmentAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "university"
     form = DepartmentAdminForm
     inlines = [AcademicDepartmentInline]
     list_display = ["name", "university", "color_preview", "order", "count"]

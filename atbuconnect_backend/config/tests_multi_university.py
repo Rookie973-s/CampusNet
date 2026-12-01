@@ -240,3 +240,116 @@ class MultiUniversityIsolationTests(TestCase):
         self.assertEqual(r_fuhsa.status_code, 200)
         self.assertEqual(len(r_fuhsa.json()), 1)
         self.assertEqual(r_fuhsa.json()[0]["headline"], "Discount Littmann Stethoscopes")
+
+    def test_shared_username_across_universities_and_globally_unique_email(self):
+        # 1. Register 'shared_handle' in ATBU -> 201
+        r1 = self.client.post(
+            "/api/auth/register/",
+            {
+                "first_name": "Ali",
+                "last_name": "Atbu",
+                "username": "shared_handle",
+                "email": "ali.atbu@example.com",
+                "password": "StrongPassword123!",
+                "confirm_password": "StrongPassword123!",
+                "university": "atbu",
+            },
+            format="json",
+        )
+        self.assertEqual(r1.status_code, 201, r1.content)
+
+        # 2. Register SAME username 'shared_handle' in FUHSA with a different email -> 201
+        r2 = self.client.post(
+            "/api/auth/register/",
+            {
+                "first_name": "Ali",
+                "last_name": "Fuhsa",
+                "username": "shared_handle",
+                "email": "ali.fuhsa@example.com",
+                "password": "OtherPassword123!",
+                "confirm_password": "OtherPassword123!",
+                "university": "fuhsa",
+            },
+            format="json",
+        )
+        self.assertEqual(r2.status_code, 201, r2.content)
+
+        # 3. Duplicate username in SAME university (FUHSA) -> 400
+        r3 = self.client.post(
+            "/api/auth/register/",
+            {
+                "first_name": "Another",
+                "last_name": "Fuhsa",
+                "username": "shared_handle",
+                "email": "another.fuhsa@example.com",
+                "password": "OtherPassword123!",
+                "confirm_password": "OtherPassword123!",
+                "university": "fuhsa",
+            },
+            format="json",
+        )
+        self.assertEqual(r3.status_code, 400)
+
+        # 4. Duplicate EMAIL across universities (ATBU email reused in SAZU) -> 400
+        r4 = self.client.post(
+            "/api/auth/register/",
+            {
+                "first_name": "Dup",
+                "last_name": "Email",
+                "username": "unique_sazu_handle",
+                "email": "ali.atbu@example.com",
+                "password": "OtherPassword123!",
+                "confirm_password": "OtherPassword123!",
+                "university": "sazu",
+            },
+            format="json",
+        )
+        self.assertEqual(r4.status_code, 400)
+
+        # 5. Campus-scoped login with shared username routes to the matching university user!
+        login_fuhsa = self.client.post(
+            "/api/auth/login/",
+            {"username": "shared_handle", "password": "OtherPassword123!"},
+            format="json",
+            HTTP_X_UNIVERSITY="fuhsa",
+        )
+        self.assertEqual(login_fuhsa.status_code, 200, login_fuhsa.content)
+        self.assertEqual(login_fuhsa.json()["user"]["university"], "fuhsa")
+
+        login_atbu = self.client.post(
+            "/api/auth/login/",
+            {"username": "shared_handle", "password": "StrongPassword123!"},
+            format="json",
+            HTTP_X_UNIVERSITY="atbu",
+        )
+        self.assertEqual(login_atbu.status_code, 200, login_atbu.content)
+        self.assertEqual(login_atbu.json()["user"]["university"], "atbu")
+
+    def test_django_admin_campus_workspace_switcher(self):
+        from django.test import Client
+        admin_user = User.objects.create_superuser(
+            username="super_admin_cnet",
+            email="super@campusnetwork.com.ng",
+            password="AdminPassword123!",
+        )
+        web = Client()
+        web.force_login(admin_user)
+
+        # Switch admin workspace to FUHSA
+        sw = web.get("/admin/switch-campus/fuhsa/?next=/admin/accounts/user/")
+        self.assertEqual(sw.status_code, 302)
+
+        page = web.get("/admin/accounts/user/")
+        self.assertEqual(page.status_code, 200)
+        body = page.content.decode("utf-8")
+        self.assertIn("fuhsa_student", body)
+        self.assertNotIn("atbu_student", body)
+        self.assertNotIn("sazu_student", body)
+
+        # Switch back to All Campuses
+        web.get("/admin/switch-campus/all/?next=/admin/accounts/user/")
+        page_all = web.get("/admin/accounts/user/")
+        body_all = page_all.content.decode("utf-8")
+        self.assertIn("fuhsa_student", body_all)
+        self.assertIn("atbu_student", body_all)
+        self.assertIn("sazu_student", body_all)

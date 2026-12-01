@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useUniversity } from "../university";
 import en from "./en";
 import ha from "./ha";
 
@@ -22,6 +23,7 @@ function interpolate(str, vars) {
 }
 
 export function I18nProvider({ children }) {
+  const { uni, uniCode } = useUniversity();
   const [lang, setLangState] = useState(() => {
     try { const s = localStorage.getItem(KEY); return DICTS[s] ? s : "en"; } catch { return "en"; }
   });
@@ -37,8 +39,12 @@ export function I18nProvider({ children }) {
   const t = useCallback((key, vars) => {
     const raw = DICTS[lang][key] ?? en[key];
     if (raw === undefined) return key;
-    return interpolate(raw, vars);
-  }, [lang]);
+    let out = interpolate(raw, vars);
+    if (uniCode && uniCode !== "atbu" && typeof out === "string" && out.includes("ATBU")) {
+      out = out.replace(/\bATBU\b/g, uni.shortName);
+    }
+    return out;
+  }, [lang, uniCode, uni.shortName]);
 
   const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

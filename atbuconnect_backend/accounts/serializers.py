@@ -179,8 +179,11 @@ class MeSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Username must be 3-30 characters (letters, numbers, _, ., -).")
         if value.lower() in _RESERVED_USERNAMES:
             raise serializers.ValidationError("That username is reserved.")
-        if User.objects.exclude(pk=getattr(self.instance, "pk", None)).filter(username__iexact=value).exists():
-            raise serializers.ValidationError("That username is already taken.")
+        uni = getattr(self.instance, "university", "atbu") if self.instance else "atbu"
+        if User.objects.exclude(pk=getattr(self.instance, "pk", None)).filter(
+            university=uni, username__iexact=value
+        ).exists():
+            raise serializers.ValidationError("That username is already taken in your university.")
         if self.instance:
             allowed, next_at = can_change_username(self.instance)
             if not allowed:
@@ -292,6 +295,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             "confirm_password", "phone_number", "phone", "matric_number",
             "level", "department", "university", "website",
         ]
+        validators = []
         extra_kwargs = {
             "university": {"required": False},
         }
@@ -306,15 +310,23 @@ class RegisterSerializer(serializers.ModelSerializer):
             )
         if uname.lower() in _RESERVED_USERNAMES:
             raise serializers.ValidationError("That username is reserved. Please choose another.")
-        if User.objects.filter(username__iexact=uname).exists():
-            raise serializers.ValidationError("This username is already taken. Please choose a different username.")
         return uname
 
     def validate(self, attrs):
+        from departments.tenancy import get_request_university, normalize_university
         if attrs.pop("website", ""):
             raise serializers.ValidationError({"detail": "Invalid submission."})
         if attrs["password"] != attrs.pop("confirm_password"):
             raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+
+        req = self.context.get("request")
+        uni = normalize_university(attrs.get("university"), default="") or get_request_university(req)
+        uname = attrs.get("username", "").strip()
+        if uname and User.objects.filter(university=uni, username__iexact=uname).exists():
+            raise serializers.ValidationError(
+                {"username": "This username is already taken in this university. Please choose a different username."}
+            )
+        attrs["university"] = uni
 
         raw_phone = attrs.get("phone_number") or attrs.get("phone") or ""
         norm_phone = normalize_phone(raw_phone)

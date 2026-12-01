@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../motion/liquid_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/clay_system.dart';
+import '../university/university_provider.dart';
 
 /// ============================================================================
 /// 1. CURVED ORGANIC GREEN SINGLE-STEP FORM (Login, Sign Up, Create Community)
@@ -27,9 +28,24 @@ class CurvedGreenFormSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDark;
-    final sheetBg = isDark ? const Color(0xFF101613) : Colors.white;
-    final titleColor = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF1D4E38);
-    final subColor = isDark ? const Color(0xFF94A39B) : const Color(0xFF6B7B73);
+    final uniCode = currentSelectedUniversity;
+    final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+    final titleColor = switch (uniCode) {
+      'fuhsa' => isDark ? const Color(0xFFE8D2C4) : const Color(0xFF3E3239),
+      'sazu' => isDark ? const Color(0xFF8EB69B) : const Color(0xFF163832),
+      _ => isDark ? const Color(0xFF6EE7B7) : const Color(0xFF1D4E38),
+    };
+    final subColor = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
+    final bannerColors = switch (uniCode) {
+      'fuhsa' => const [Color(0xFF3E3239), Color(0xFF6B5560), Color(0xFF9E8189)],
+      'sazu' => const [Color(0xFF051F20), Color(0xFF0B2B26), Color(0xFF235347)],
+      _ => const [Color(0xFF0E2F20), Color(0xFF1E563B), Color(0xFF2D6E4E)],
+    };
+    final backIconColor = switch (uniCode) {
+      'fuhsa' => const Color(0xFF3E3239),
+      'sazu' => const Color(0xFF051F20),
+      _ => const Color(0xFF1B4D3E),
+    };
 
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
@@ -42,7 +58,7 @@ class CurvedGreenFormSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Organic curved lush green upper banner with subtle botanical arcs
+            // Organic curved upper banner tinted to the active university signature palette
             SizedBox(
               height: headerHeight,
               width: double.infinity,
@@ -52,15 +68,11 @@ class CurvedGreenFormSheet extends StatelessWidget {
                     child: ClipPath(
                       clipper: _WaveHeaderClipper(),
                       child: Container(
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFF0E2F20),
-                              Color(0xFF1E563B),
-                              Color(0xFF2D6E4E),
-                            ],
+                            colors: bannerColors,
                           ),
                         ),
                         child: CustomPaint(painter: _BotanicalLeafPainter()),
@@ -80,7 +92,7 @@ class CurvedGreenFormSheet extends StatelessWidget {
                           shape: BoxShape.circle,
                           boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2))],
                         ),
-                        child: const Icon(Icons.chevron_left_rounded, color: Color(0xFF1B4D3E), size: 22),
+                        child: Icon(Icons.chevron_left_rounded, color: backIconColor, size: 22),
                       ),
                     ),
                   ),
@@ -295,6 +307,11 @@ class ForestPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pillColor = switch (currentSelectedUniversity) {
+      'fuhsa' => const Color(0xFF6B5560),
+      'sazu' => const Color(0xFF235347),
+      _ => const Color(0xFF2E6B47),
+    };
     return LiquidTap(
       onTap: onTap,
       enabled: onTap != null,
@@ -303,7 +320,7 @@ class ForestPillButton extends StatelessWidget {
         height: 54,
         decoration: ClayDecorations.button(
           context,
-          color: const Color(0xFF2E6B47),
+          color: pillColor,
           radius: 999,
           disabled: onTap == null,
         ),

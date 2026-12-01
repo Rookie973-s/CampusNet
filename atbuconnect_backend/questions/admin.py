@@ -1,5 +1,7 @@
 from django.contrib import admin, messages
 
+from departments.admin_tenancy import CampusScopedAdminMixin
+
 from .models import (
     Answer, AnswerLike, AnswerReaction, AnswerVote, ContentReport, Mention,
     PostView, Question, QuestionBookmark, QuestionEditHistory, QuestionLike,
@@ -8,9 +10,10 @@ from .models import (
 
 
 @admin.register(Question)
-class QuestionAdmin(admin.ModelAdmin):
-    list_display = ["title", "author", "department", "views", "is_promoted", "promoted_until", "created_at"]
-    list_filter = ["department", "tags", "is_promoted"]
+class QuestionAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "university"
+    list_display = ["title", "university", "author", "department", "views", "is_promoted", "promoted_until", "created_at"]
+    list_filter = ["university", "department", "tags", "is_promoted"]
     search_fields = ["title", "body"]
     actions = ["takedown_selected_posts"]
 
@@ -47,7 +50,8 @@ class QuestionAdmin(admin.ModelAdmin):
 
 
 @admin.register(Answer)
-class AnswerAdmin(admin.ModelAdmin):
+class AnswerAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "question__university"
     list_display = ["question", "author", "created_at"]
 
 

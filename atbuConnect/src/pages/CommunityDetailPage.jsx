@@ -79,12 +79,13 @@ function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfil
         </button>
         <div className="fcard-who">
           <button type="button" className="fcard-name" onClick={(e) => post.user?.id && onOpenProfile({ userId: post.user.id, anchor: e.currentTarget })}>
-            {post.user?.name}
+            <span className="fcard-name-txt">{post.user?.name}</span>
             {post.user?.staff && <Ic n="shield" s={12} c="var(--accent)" />}
             {post.user?.is_verified_student && <VerifiedBadge size={14} />}
-            {post.user?.username && <span style={{ fontWeight: 500, fontSize: 12, color: "var(--faint)" }}>@{post.user.username}</span>}
           </button>
-          <div className="fcard-meta">{post.time}</div>
+          <div className="fcard-meta">
+            {post.user?.username && <>@{post.user.username} · </>}{post.time}
+          </div>
         </div>
         <div className="fcard-badges">
           {post.is_important && <span className="badge-promo">Announcement</span>}
@@ -131,7 +132,14 @@ function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfil
                 <div key={cm.id} style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: 12, background: "var(--surfH)" }}>
                   <UserAvatar src={cm.user?.avatar_url} av={cm.user?.av} bg={cm.user?.bg} size={30} border="none" />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>{cm.user?.name} <span style={{ fontWeight: 500, fontSize: 11.5, color: "var(--faint)" }}>@{cm.user?.username} · {cm.time}</span></div>
+                    <div className="cmt-head" style={{ marginBottom: 3 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, overflowWrap: "anywhere" }}>{cm.user?.name}</div>
+                      <div className="cmt-sub">
+                        {cm.user?.username && <span className="cmt-handle">@{cm.user.username}</span>}
+                        {cm.user?.username && cm.time && <span aria-hidden="true">·</span>}
+                        <span className="cmt-time">{cm.time}</span>
+                      </div>
+                    </div>
                     <RichTextView body={cm.body} bodyHtml={cm.body_html} onMention={onOpenMention} style={{ fontSize: 13.5, marginTop: 2 }} />
                   </div>
                 </div>

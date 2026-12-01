@@ -1,16 +1,19 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
+from departments.admin_tenancy import CampusScopedAdminMixin
+
 from .models import AdClick, AdImpression, AuditLog, Campaign, PaymentTransaction
 
 
 @admin.register(Campaign)
-class CampaignAdmin(admin.ModelAdmin):
+class CampaignAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "university"
     list_display = [
-        "name", "advertiser", "status", "payment_status",
+        "name", "university", "advertiser", "status", "payment_status",
         "total_budget", "start_date", "end_date", "created_at",
     ]
-    list_filter = ["status", "payment_status", "start_date"]
+    list_filter = ["university", "status", "payment_status", "start_date"]
     search_fields = ["name", "headline", "advertiser__username", "advertiser__email"]
     actions = ["approve_campaigns", "pause_campaigns", "takedown_campaigns"]
 
@@ -77,7 +80,8 @@ class AdClickAdmin(admin.ModelAdmin):
 
 
 @admin.register(PaymentTransaction)
-class PaymentTransactionAdmin(admin.ModelAdmin):
+class PaymentTransactionAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "user__university"
     list_display = [
         "reference", "user", "purpose", "amount_ngn", "status",
         "virtual_account_bank", "virtual_account_number", "paid_at", "created_at",

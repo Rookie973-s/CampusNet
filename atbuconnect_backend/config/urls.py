@@ -11,6 +11,8 @@ from django.http import Http404, HttpResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 
+from departments.admin_tenancy import switch_admin_campus_view
+
 
 def cached_media_serve(request, path, document_root=None, show_indexes=False):
     """Serve public media from PostgreSQL (`StoredMediaFile`) with disk fallback.
@@ -63,6 +65,7 @@ api_urlpatterns = [
 ]
 
 urlpatterns = [
+    path("admin/switch-campus/<str:code>/", switch_admin_campus_view, name="switch-admin-campus"),
     path("admin/", admin.site.urls),
     # Versioned API (/api/v1/...) + backward-compatible unversioned alias (/api/...)
     path("api/v1/", include(api_urlpatterns)),

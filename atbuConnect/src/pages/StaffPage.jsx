@@ -445,9 +445,14 @@ function StaffPage({ user, onLogin, toast }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 170, overflowY: "auto" }}>
                   {ratingData.reviews.slice(0, 6).map((rev) => (
                     <div key={rev.id} style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surfH)", fontSize: 13 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
-                        <strong>{rev.rater?.name} <span style={{ color: "var(--faint)", fontWeight: 500 }}>@{rev.rater?.username}</span></strong>
-                        <span style={{ color: "#F59E0B", fontWeight: 800 }}>{"★".repeat(rev.score)}</span>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 4 }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <strong style={{ display: "block", overflowWrap: "anywhere", lineHeight: 1.25 }}>{rev.rater?.name}</strong>
+                          {rev.rater?.username && (
+                            <span style={{ display: "block", fontSize: 11.5, color: "var(--faint)", fontWeight: 500, overflowWrap: "anywhere" }}>@{rev.rater.username}</span>
+                          )}
+                        </div>
+                        <span style={{ color: "#F59E0B", fontWeight: 800, flexShrink: 0 }}>{"★".repeat(rev.score)}</span>
                       </div>
                       {rev.comment && <p style={{ color: "var(--mut)", lineHeight: 1.5 }}>{rev.comment}</p>}
                     </div>
@@ -458,7 +463,7 @@ function StaffPage({ user, onLogin, toast }) {
 
             {/* Contact + Send a Message to SUG (wired to real Chat!) */}
             {(selected.email || selected.phone) && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
                 {[{ ic: "mail", label: "Email", val: selected.email }, { ic: "phone", label: "Phone", val: selected.phone }]
                   .filter((x) => x.val)
                   .map(({ ic, label, val }) => (

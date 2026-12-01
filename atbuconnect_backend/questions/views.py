@@ -54,7 +54,8 @@ def extract_and_record_mentions(text: str, actor, *, question=None, answer=None)
     q_filter = Q()
     for h in handles[:10]:
         q_filter |= Q(username__iexact=h)
-    users = list(User.objects.filter(is_active=True).filter(q_filter))
+    actor_uni = getattr(actor, "university", "atbu")
+    users = list(User.objects.filter(is_active=True, university=actor_uni).filter(q_filter))
     link = f"/q/{question.public_id or question.pk}" if question else (f"/q/{answer.question.public_id or answer.question_id}" if answer else "/feed")
     for target in users:
         if target.pk == actor.pk:

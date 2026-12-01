@@ -50,6 +50,13 @@ class User(AbstractUser):
         STAFF = "staff", "Staff"
         ADMIN = "admin", "Admin"
 
+    username = models.CharField(
+        max_length=150,
+        unique=False,
+        db_index=True,
+        help_text="Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. Unique per university.",
+        validators=[AbstractUser.username_validator],
+    )
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT)
     university = models.CharField(
@@ -99,6 +106,12 @@ class User(AbstractUser):
 
     class Meta:
         ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["university", "username"],
+                name="unique_username_per_university",
+            )
+        ]
 
     def __str__(self):
         return self.get_full_name() or self.username

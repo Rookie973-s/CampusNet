@@ -52,8 +52,8 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
     final uni = ref.watch(activeUniversityProvider);
     final isAtbu = uni.code == 'atbu';
     final overlayColor = switch (uni.code) {
-      'fuhsa' => const Color(0xB32A0208),
-      'sazu' => const Color(0xB3032E23),
+      'fuhsa' => const Color(0xB83E3239),
+      'sazu' => const Color(0xB8051F20),
       _ => const Color(0x990A0D16),
     };
 

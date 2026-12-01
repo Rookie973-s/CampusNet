@@ -126,11 +126,11 @@ export default function QuestionCard({
             onClick={() => q.userId && onAuthor(q.userId, authorBtn.current)}
             aria-haspopup="dialog"
           >
-            <span>{q.user}</span>
+            <span className="fcard-name-txt">{q.user}</span>
             {q.staff && <Ic n="shield" s={12} c={T.gold} />}
             {q.isVerifiedStudent && <VerifiedBadge size={14} />}
-            {q.username && <span style={{ fontWeight: 500, fontSize: 12.5, color: "var(--faint)" }}>@{q.username}</span>}
           </button>
+          {q.username && <div className="fcard-handle">@{q.username}</div>}
           <div className="fcard-meta">
             {q.dept} · {q.time}{q.editedAt ? " · Edited" : ""} · <ReadingTime text={q.body} />
           </div>

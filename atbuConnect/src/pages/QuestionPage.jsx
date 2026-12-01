@@ -92,12 +92,15 @@ function CommentItem({
               className="cmt-author"
               onClick={(e) => c.userId && onOpenProfile({ userId: c.userId, anchor: e.currentTarget })}
             >
-              <span>{c.user}</span>
+              <span className="cmt-author-name">{c.user}</span>
               {c.staff && <span className="cmt-staff-pill"><Ic n="shield" s={10} c={T.gold} /> SUG</span>}
               {c.isVerifiedStudent && <VerifiedBadge size={14} />}
-              {c.username && <span className="cmt-handle">@{c.username}</span>}
             </button>
-            <span className="cmt-time" title={exactDate}>{c.time}</span>
+            <div className="cmt-sub">
+              {c.username && <span className="cmt-handle">@{c.username}</span>}
+              {c.username && c.time && <span aria-hidden="true">·</span>}
+              <span className="cmt-time" title={exactDate}>{c.time}</span>
+            </div>
           </div>
 
           {replyingTo && (
@@ -384,26 +387,27 @@ function QuestionPage({ q: initial, onBack, user, onLogin, toast }) {
       {/* Main Question Card */}
       <article className="card fu" style={{ padding: "clamp(18px,3vw,28px)", marginBottom: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 200px" }}>
             <button
               type="button"
+              style={{ flexShrink: 0 }}
               onClick={(e) => q.userId && setProfileTarget({ userId: q.userId, anchor: e.currentTarget })}
               aria-label={`View ${q.user}'s profile`}
             >
               <UserAvatar src={q.avatarUrl} av={q.av} bg={q.bg} size={48} border="3px solid var(--surf)" />
             </button>
-            <div>
+            <div className="fcard-who">
               <button
                 type="button"
                 className="fcard-name"
                 onClick={(e) => q.userId && setProfileTarget({ userId: q.userId, anchor: e.currentTarget })}
               >
-                <span>{q.user}</span>
+                <span className="fcard-name-txt">{q.user}</span>
                 {q.staff && <Ic n="shield" s={13} c={T.gold} />}
                 {q.isVerifiedStudent && <VerifiedBadge size={15} />}
-                {q.username && <span style={{ fontWeight: 500, fontSize: 12.5, color: "var(--faint)" }}>@{q.username}</span>}
               </button>
-              <div style={{ fontSize: 12, color: "var(--faint)" }}>
+              {q.username && <div className="fcard-handle">@{q.username}</div>}
+              <div className="fcard-meta">
                 {q.dept} · {q.time}{q.editedAt ? " · Edited" : ""}
               </div>
             </div>

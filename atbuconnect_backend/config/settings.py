@@ -71,17 +71,22 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "departments.admin_tenancy.admin_campus_context",
             ],
         },
     },
 ]
+
+# Campus-scoped username authentication (usernames unique per university; emails globally unique)
+AUTHENTICATION_BACKENDS = ["accounts.backends.CampusAuthBackend"]
+SILENCED_SYSTEM_CHECKS = ["auth.E003", "auth.W004"]
 
 WSGI_APPLICATION = "config.wsgi.application"
 

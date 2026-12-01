@@ -1,0 +1,104 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | CampusNetwork Admin{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  #header {
+    background: {{ admin_campus_theme.bg|default:"#0A1730" }} !important;
+    border-bottom: 2px solid {{ admin_campus_theme.accent|default:"#2563EB" }} !important;
+  }
+  .cn-campus-switcher {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 20px;
+    background: rgba(0, 0, 0, 0.22);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 13px;
+  }
+  .cn-campus-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cn-campus-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 12px;
+    text-decoration: none !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    transition: all 0.15s ease;
+  }
+  .cn-campus-pill:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff !important;
+  }
+  .cn-campus-pill.active {
+    background: #fff !important;
+    color: #111827 !important;
+    border-color: #fff !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+  .cn-campus-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .cn-campus-status {
+    font-size: 12px;
+    opacity: 0.92;
+  }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">
+    CampusNetwork Admin
+    {% if admin_active_campus and admin_active_campus != "all" %}
+      &nbsp;&middot;&nbsp;<span style="background:rgba(255,255,255,.18);padding:2px 9px;border-radius:999px;font-size:12px;">{{ admin_campus_theme.label }} Workspace</span>
+    {% endif %}
+  </a>
+</div>
+{% endblock %}
+
+{% block nav-global %}
+{% if user.is_authenticated and user.is_staff and admin_campus_choices %}
+<div class="cn-campus-switcher">
+  <div class="cn-campus-pills">
+    <strong style="margin-right:4px;font-size:12px;letter-spacing:.3px;text-transform:uppercase;opacity:.85;">Campus Workspace:</strong>
+    {% for item in admin_campus_choices %}
+      <a
+        href="/admin/switch-campus/{{ item.code }}/?next={{ request.path|urlencode }}"
+        class="cn-campus-pill{% if admin_active_campus == item.code %} active{% endif %}"
+        title="{{ item.name }}"
+      >
+        <span class="cn-campus-dot" style="background:{{ item.accent }};"></span>
+        {{ item.short_name }}
+      </a>
+    {% endfor %}
+  </div>
+  <div class="cn-campus-status">
+    {% if admin_active_campus == "all" %}
+      Showing records across <strong>all 3 universities</strong>. Pick a campus to isolate its workspace.
+    {% else %}
+      Isolated to <strong>{{ admin_campus_theme.label }}</strong> only (users, posts, faculties, library, communities, ads &amp; chats).
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

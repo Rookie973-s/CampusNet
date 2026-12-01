@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from config.security import send_platform_email, validate_and_reencode_image
+from departments.tenancy import get_request_university
 from notifications.models import Notification
 from notifications.services import notify
 
@@ -126,15 +127,31 @@ class LoginView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        user = (
-            User.objects.filter(username__iexact=identifier).first()
-            or User.objects.filter(email__iexact=identifier).first()
-            or (User.objects.filter(phone_number=norm_phone).first() if norm_phone else None)
-            or (User.objects.filter(phone__iexact=identifier).first() if identifier else None)
-            or User.objects.filter(matric_number__iexact=identifier).first()
-        )
+        uni = get_request_university(request)
+        # Globally unique identifiers (email / phone) work from any campus;
+        # usernames are scoped per university first so shared usernames across
+        # ATBU / FUHSA / SAZU never collide!
+        candidates = []
+        for q in (
+            User.objects.filter(email__iexact=identifier),
+            User.objects.filter(phone_number=norm_phone) if norm_phone else User.objects.none(),
+            User.objects.filter(phone__iexact=identifier) if identifier else User.objects.none(),
+            User.objects.filter(university=uni, username__iexact=identifier),
+            User.objects.filter(university=uni, matric_number__iexact=identifier),
+            User.objects.filter(username__iexact=identifier),
+            User.objects.filter(matric_number__iexact=identifier),
+        ):
+            for u in q[:3]:
+                if u not in candidates:
+                    candidates.append(u)
 
-        if not user or not authenticate(request, username=user.username, password=password):
+        authed_user = None
+        for cand in candidates:
+            if cand.is_active and cand.check_password(password):
+                authed_user = cand
+                break
+
+        if not authed_user:
             if identifier:
                 cache.set(lock_key, attempts + 1, timeout=lockout_secs)
             return Response(
@@ -144,7 +161,7 @@ class LoginView(APIView):
 
         if identifier:
             cache.delete(lock_key)
-        return Response({"user": MeSerializer(user, context={"request": request}).data, **tokens_for_user(user)})
+        return Response({"user": MeSerializer(authed_user, context={"request": request}).data, **tokens_for_user(authed_user)})
 
 
 class MeView(APIView):

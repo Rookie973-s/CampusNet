@@ -8,9 +8,12 @@ export default function Footer() {
   return (
     <footer className="site-footer" role="contentinfo">
       <div className="site-footer-inner">
-        <div className="site-footer-brand" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <div className="site-footer-brand">
           <BrandMark size={24} />
-          <strong>CampusNetwork</strong> <span>(Cenet) · {uni.footerLabel}</span>
+          <div className="site-footer-brand-txt">
+            <strong>CampusNetwork</strong>
+            <span>(Cenet) · {uni.footerLabel}</span>
+          </div>
         </div>
         <nav className="site-footer-links" aria-label="Footer">
           <Link to="/about">About</Link>

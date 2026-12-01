@@ -2,8 +2,9 @@ const GlobalStyle = () => (
   <style>{`
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Orbitron:wght@700&family=Montserrat:wght@700;800&display=swap');
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
-    body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6;overflow-x:hidden;transition:background .25s,color .25s}
+    html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent;max-width:100%;overflow-x:clip}
+    body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6;max-width:100%;overflow-x:clip;transition:background .25s,color .25s}
+    #root{max-width:100%;overflow-x:clip}
     h1,h2,h3,h4,h5{font-family:'Playfair Display',serif;line-height:1.3}
     a{text-decoration:none;color:inherit;cursor:pointer}
     button{cursor:pointer;background:none;border:none;font-family:inherit}

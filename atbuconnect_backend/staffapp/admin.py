@@ -1,13 +1,16 @@
 from django.contrib import admin, messages
 
+from departments.admin_tenancy import CampusScopedAdminMixin
+
 from . import services
 from .models import StaffApplication
 
 
 @admin.register(StaffApplication)
-class StaffApplicationAdmin(admin.ModelAdmin):
-    list_display = ["first_name", "last_name", "email", "department", "status", "created_at", "reviewed_by"]
-    list_filter = ["status", "department"]
+class StaffApplicationAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "university"
+    list_display = ["first_name", "last_name", "university", "email", "department", "status", "created_at", "reviewed_by"]
+    list_filter = ["university", "status", "department"]
     search_fields = ["first_name", "last_name", "email", "staff_id"]
     # Decisions go through the actions below (so grants, notification and email always
     # happen together); the status and audit fields can't be edited by hand.

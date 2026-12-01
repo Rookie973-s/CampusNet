@@ -2,6 +2,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils import timezone
 
+from departments.admin_tenancy import CampusScopedAdminMixin
 from notifications.models import Notification
 from notifications.services import notify
 
@@ -12,7 +13,8 @@ from .models import (
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(CampusScopedAdminMixin, BaseUserAdmin):
+    campus_lookup = "university"
     list_display = [
         "username", "email", "first_name", "last_name", "university", "role",
         "is_verified_staff", "is_verified_student", "email_verified", "department",
@@ -74,26 +76,30 @@ class UserAdmin(BaseUserAdmin):
 
 
 @admin.register(StaffRating)
-class StaffRatingAdmin(admin.ModelAdmin):
+class StaffRatingAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "staff__university"
     list_display = ["staff", "rater", "score", "created_at"]
 
 
 @admin.register(SUGRating)
-class SUGRatingAdmin(admin.ModelAdmin):
+class SUGRatingAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "sug__university"
     list_display = ["sug", "rater", "score", "comment", "updated_at"]
     search_fields = ["sug__username", "rater__username", "comment"]
 
 
 @admin.register(Follow)
-class FollowAdmin(admin.ModelAdmin):
+class FollowAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "follower__university"
     list_display = ["follower", "following", "created_at"]
     search_fields = ["follower__username", "following__username"]
 
 
 @admin.register(StudentVerificationApplication)
-class StudentVerificationApplicationAdmin(admin.ModelAdmin):
-    list_display = ["user", "matric_number", "faculty", "level", "status", "created_at", "reviewed_by"]
-    list_filter = ["status", "faculty", "level"]
+class StudentVerificationApplicationAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "university"
+    list_display = ["user", "university", "matric_number", "faculty", "level", "status", "created_at", "reviewed_by"]
+    list_filter = ["university", "status", "faculty", "level"]
     search_fields = ["user__username", "user__email", "matric_number"]
     actions = ["approve_and_request_payment", "approve_without_payment", "reject_selected"]
 
