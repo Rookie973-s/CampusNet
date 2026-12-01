@@ -52,8 +52,8 @@ export default function AboutPage() {
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 14, borderTop: "1px solid var(--brd)" }}>
           <div style={{ fontSize: 14, color: "var(--mut)" }}>
             Need help or have feedback? Email{" "}
-            <a href="mailto:support@campusnetwork.edu.ng" style={{ color: "var(--accent)", fontWeight: 700 }}>
-              support@campusnetwork.edu.ng
+            <a href="mailto:campusnetworkcenet@gmail.com" style={{ color: "var(--accent)", fontWeight: 700 }}>
+              campusnetworkcenet@gmail.com
             </a>
           </div>
           <button type="button" className="btn btn-navy" onClick={() => navigate("/feed")}>

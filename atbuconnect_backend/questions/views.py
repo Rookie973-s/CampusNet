@@ -820,7 +820,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
             dedupe_seconds=0,
         )
         try:
-            from accounts.email_utils import send_platform_email
+            from config.security import send_platform_email
             send_platform_email(
                 recipient_email=author.email,
                 subject="CampusNetwork (Cenet): Your Post Was Taken Down",

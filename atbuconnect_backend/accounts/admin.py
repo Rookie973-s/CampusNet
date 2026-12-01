@@ -1,6 +1,9 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.http import FileResponse, Http404
+from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from departments.admin_tenancy import CampusScopedAdminMixin
 from notifications.models import Notification
@@ -42,7 +45,7 @@ class UserAdmin(CampusScopedAdminMixin, BaseUserAdmin):
 
     @admin.action(description="Suspend selected accounts (notify in-app + email)")
     def suspend_selected_users(self, request, queryset):
-        from .email_utils import send_platform_email
+        from config.security import send_platform_email
         count = 0
         for u in queryset.exclude(pk=request.user.pk).filter(is_superuser=False):
             u.is_active = False
@@ -101,12 +104,54 @@ class StudentVerificationApplicationAdmin(CampusScopedAdminMixin, admin.ModelAdm
     list_display = ["user", "university", "matric_number", "faculty", "level", "status", "created_at", "reviewed_by"]
     list_filter = ["university", "status", "faculty", "level"]
     search_fields = ["user__username", "user__email", "matric_number"]
+    readonly_fields = ["document_preview_link", "liveness_video_preview_link", "created_at", "reviewed_at"]
     actions = ["approve_and_request_payment", "approve_without_payment", "reject_selected"]
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "<int:pk>/private-file/<str:kind>/",
+                self.admin_site.admin_view(self.serve_private_file),
+                name="accounts_studentverificationapplication_private_file",
+            ),
+        ]
+        return custom + urls
+
+    def serve_private_file(self, request, pk, kind):
+        app = self.get_object(request, pk)
+        if not app:
+            raise Http404("Application not found.")
+        field = app.supporting_document if kind == "doc" else (app.liveness_video if kind == "video" else None)
+        if not field or not field.name:
+            raise Http404("File not uploaded.")
+        try:
+            fh = field.open("rb")
+        except Exception as exc:
+            raise Http404("Stored file could not be opened.") from exc
+        ctype = getattr(fh, "content_type", None) or "application/octet-stream"
+        resp = FileResponse(fh, content_type=ctype)
+        resp["X-Content-Type-Options"] = "nosniff"
+        return resp
+
+    @admin.display(description="Supporting Document (Staff-Only View)")
+    def document_preview_link(self, obj):
+        if not obj or not obj.pk or not obj.supporting_document:
+            return "No document uploaded"
+        url = reverse("admin:accounts_studentverificationapplication_private_file", args=[obj.pk, "doc"])
+        return format_html('<a href="{}" target="_blank" rel="noopener noreferrer" style="font-weight:700;">Open / Download Supporting Document</a>', url)
+
+    @admin.display(description="Liveness Video (Staff-Only View)")
+    def liveness_video_preview_link(self, obj):
+        if not obj or not obj.pk or not obj.liveness_video:
+            return "No liveness video uploaded"
+        url = reverse("admin:accounts_studentverificationapplication_private_file", args=[obj.pk, "video"])
+        return format_html('<a href="{}" target="_blank" rel="noopener noreferrer" style="font-weight:700;">Open / Download Liveness Video</a>', url)
 
     @admin.action(description="Approve data & send payment link (in-app + email)")
     def approve_and_request_payment(self, request, queryset):
         from django.conf import settings as _settings
-        from .email_utils import send_platform_email
+        from config.security import send_platform_email
         frontend_base = (getattr(_settings, "FRONTEND_URL", "") or "https://campusnetwork.com.ng").rstrip("/")
         pay_url = f"{frontend_base}/profile?tab=verification"
         count = 0

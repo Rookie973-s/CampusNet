@@ -7,6 +7,7 @@ import UserAvatar from '../ui/UserAvatar';
 import VerifiedBadge from '../ui/VerifiedBadge';
 import { TRENDING } from '../../data';
 import { listTrendingTopics } from '../../api/questions';
+import { ANDROID_APK_URL } from '../AndroidAppPrompt';
 import { useUniversity } from '../../university';
 
 function HamburgerIcon({ open }) {
@@ -71,7 +72,7 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
       <div className="mob-drawer" role="dialog" aria-modal="true" aria-label="Menu">
         {/* Drawer header */}
         <div style={{
-          background: `linear-gradient(135deg,${T.navyD},${T.navyL})`,
+          background: uni.gradient || `linear-gradient(135deg,${T.navyD},${T.navyL})`,
           padding: "20px 20px 18px",
           display: "flex", alignItems: "center", justifyContent: "space-between",
           borderBottom: "1px solid rgba(255,255,255,.07)", flexShrink: 0,
@@ -133,6 +134,18 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
             </span>
             SUG Access
           </button>
+          <a
+            href={ANDROID_APK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mob-drawer-item"
+            onClick={onClose}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Ic n="download" s={17} c="var(--accent)" />
+            </span>
+            <span>Download Android App (APK)</span>
+          </a>
 
           {/* Trending Now — Topic-based discovery links */}
           <div style={{ margin: "8px 0 0", borderTop: "1px solid var(--brd)", padding: "14px 20px 4px" }}>

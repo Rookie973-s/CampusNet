@@ -51,6 +51,11 @@ export default function HeaderSearch({ onPick, onPickUser }) {
           placeholder="Search posts, @users, communities…"
           aria-label={t("nav.search")}
         />
+        {open && (
+          <button type="button" className="hs-close" aria-label="Close search" onMouseDown={(e) => { e.preventDefault(); closeAll(); }}>
+            <Ic n="x" s={15} />
+          </button>
+        )}
         {focus && q.trim().length >= 2 && (
           <SearchDropdown
             query={q.trim()}

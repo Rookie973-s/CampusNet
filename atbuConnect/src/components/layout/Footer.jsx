@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import Ic from "../Ic";
 import BrandMark from "../BrandMark";
+import { ANDROID_APK_URL } from "../AndroidAppPrompt";
 import { useUniversity } from "../../university";
 
 export default function Footer() {
@@ -19,8 +20,11 @@ export default function Footer() {
           <Link to="/about">About</Link>
           <Link to="/communities">Communities</Link>
           <Link to="/apply">SUG Access</Link>
-          <a href="mailto:support@campusnetwork.com.ng" className="site-footer-mail">
-            <Ic n="mail" s={13} /> support@campusnetwork.com.ng
+          <a href={ANDROID_APK_URL} target="_blank" rel="noopener noreferrer" className="site-footer-mail">
+            <Ic n="download" s={13} /> Android App (APK)
+          </a>
+          <a href="mailto:campusnetworkcenet@gmail.com" className="site-footer-mail">
+            <Ic n="mail" s={13} /> campusnetworkcenet@gmail.com
           </a>
         </nav>
         <div className="site-footer-copy">

@@ -93,7 +93,9 @@ class DatabaseMediaStorage(Storage):
 
     def url(self, name):
         if self.is_private:
-            raise ValueError("Private stored files do not have a public URL.")
+            # Private files are never served publicly; returning "" lets Django Admin's
+            # ClearableFileInput render cleanly without raising a 500 ValueError.
+            return ""
         clean = _normalize_name(name)
         media_url = (getattr(settings, "MEDIA_URL", "/media/") or "/media/").rstrip("/")
         return f"{media_url}/{clean}"

@@ -51,9 +51,9 @@ class AboutScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
-                  onPressed: () => launchUrl(Uri.parse('mailto:support@campusnetwork.edu.ng')),
+                  onPressed: () => launchUrl(Uri.parse('mailto:campusnetworkcenet@gmail.com')),
                   icon: const Icon(Icons.mail_outline_rounded),
-                  label: const Text('Email Support (support@campusnetwork.edu.ng)'),
+                  label: const Text('Email Support (campusnetworkcenet@gmail.com)'),
                 ),
               ],
             ),

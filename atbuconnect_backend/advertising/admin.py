@@ -36,7 +36,7 @@ class CampaignAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
 
     @admin.action(description="Take down selected ads (notify advertiser in-app + email)")
     def takedown_campaigns(self, request, queryset):
-        from accounts.email_utils import send_platform_email
+        from config.security import send_platform_email
         from notifications.models import Notification
         from notifications.services import notify
         count = 0

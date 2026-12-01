@@ -19,7 +19,7 @@ class QuestionAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
 
     @admin.action(description="Take down selected posts (notify authors in-app + email)")
     def takedown_selected_posts(self, request, queryset):
-        from accounts.email_utils import send_platform_email
+        from config.security import send_platform_email
         from notifications.models import Notification
         from notifications.services import notify
         reason = "Violation of CampusNetwork community guidelines."

@@ -418,7 +418,7 @@ class PaystackGateway:
                         dedupe_seconds=0,
                     )
                     try:
-                        from accounts.email_utils import send_platform_email
+                        from config.security import send_platform_email
                         send_platform_email(
                             recipient_email=tx.user.email,
                             subject=f"CampusNetwork Ads: “{camp.name}” is now {next_status.title()}!",
@@ -469,7 +469,7 @@ class PaystackGateway:
                     dedupe_seconds=0,
                 )
                 try:
-                    from accounts.email_utils import send_platform_email
+                    from config.security import send_platform_email
                     send_platform_email(
                         recipient_email=tx.user.email,
                         subject="CampusNetwork (Cenet): Verified Student Badge Activated!",

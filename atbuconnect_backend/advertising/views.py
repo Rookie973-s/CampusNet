@@ -209,7 +209,7 @@ class CampaignViewSet(viewsets.ModelViewSet):
             dedupe_seconds=0,
         )
         try:
-            from accounts.email_utils import send_platform_email
+            from config.security import send_platform_email
             send_platform_email(
                 recipient_email=camp.advertiser.email,
                 subject=f"CampusNetwork Ads: Campaign “{camp.name}” Taken Down",

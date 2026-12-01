@@ -14,6 +14,7 @@ import BottomNav from "./components/layout/BottomNav";
 import Footer from "./components/layout/Footer";
 import { MobileDrawer } from "./components/layout/MobileDrawer";
 import GuestPrompt from "./components/GuestPrompt";
+import AndroidAppPrompt from "./components/AndroidAppPrompt";
 import AuthorPopover from "./components/feed/AuthorPopover";
 
 import HomePage from "./pages/HomePage";
@@ -281,6 +282,7 @@ export default function App() {
       )}
       {chatOpen && <ChatModal onClose={() => setChatOpen(false)} user={user} onLogin={promptLogin} />}
       {aiOpen && <AiAskModal onClose={() => setAiOpen(false)} />}
+      <AndroidAppPrompt />
     </div>
   );
 }

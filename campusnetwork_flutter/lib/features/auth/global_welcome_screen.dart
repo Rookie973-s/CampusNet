@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -13,21 +12,16 @@ import '../../core/widgets/morphism_widgets.dart';
 import '../feed/feed_screen.dart';
 import 'auth_provider.dart';
 
-const _bgCarouselSlides = [
-  'assets/images/bg.webp',
-  'assets/images/bgg.webp',
-  'assets/images/bggg.webp',
-  'assets/images/bgggg.webp',
-];
-
 class _IntroSlide {
   const _IntroSlide({
+    required this.photo,
     required this.title,
     required this.subtitle,
     required this.eyebrow,
     required this.accent,
   });
 
+  final String photo;
   final String title;
   final String subtitle;
   final String eyebrow;
@@ -36,18 +30,21 @@ class _IntroSlide {
 
 const _slides = [
   _IntroSlide(
+    photo: 'assets/images/intro-students-1.webp',
     eyebrow: 'YOUR CAMPUS · YOUR COMMUNITY · YOUR CONNECTION',
     title: 'Welcome to\nCampusNetwork',
     subtitle: 'Where students come together to talk, share lecture PDFs, ask questions, and learn from each other in real time.',
     accent: Color(0xFF235347),
   ),
   _IntroSlide(
+    photo: 'assets/images/intro-students-2.webp',
     eyebrow: 'ACADEMIC LIBRARY · CAMPUS FEED · POLLS',
     title: 'Ask, Learn &\nGrow Together',
     subtitle: 'Access verified course PDFs, join campus communities, and get answers from peers and SUG representatives.',
     accent: Color(0xFF2563EB),
   ),
   _IntroSlide(
+    photo: 'assets/images/intro-students-3.webp',
     eyebrow: 'THREE UNIVERSITIES · ONE SHARED PLATFORM',
     title: 'Your University,\nYour Own Space',
     subtitle: 'Dedicated campus branding, faculties, feeds, and communities tailored separately for ATBU, FUHSA, and SAZU.',
@@ -56,9 +53,8 @@ const _slides = [
 ];
 
 /// Global Welcome & University Selection Screen:
-/// - Cross-fading campus background image carousel (matching LandingScreen)
-/// - Stage 1: Animated orbital intro carousel (no Skip, no Sign In shortcut)
-/// - Stage 2: Choose Your University (ATBU, FUHSA, SAZU) -> dedicated welcome screen
+/// - Upper hero surface features authentic Nigerian student campus photos behind the orbital rings & icons
+/// - Lower curved claymorphic sheet displays the intro copy & 3-university selector (no Skip, no Sign In shortcut)
 class GlobalWelcomeScreen extends ConsumerStatefulWidget {
   const GlobalWelcomeScreen({super.key, this.startAtPicker = false});
 
@@ -72,8 +68,6 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
     with SingleTickerProviderStateMixin {
   late bool _showPicker;
   int _page = 0;
-  int _bgIdx = 0;
-  Timer? _bgTimer;
   final PageController _pageCtrl = PageController();
   late final AnimationController _orbitCtrl;
 
@@ -85,9 +79,6 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
       vsync: this,
       duration: const Duration(seconds: 26),
     )..repeat();
-    _bgTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() => _bgIdx = (_bgIdx + 1) % _bgCarouselSlides.length);
-    });
   }
 
   @override
@@ -100,7 +91,6 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
 
   @override
   void dispose() {
-    _bgTimer?.cancel();
     _pageCtrl.dispose();
     _orbitCtrl.dispose();
     super.dispose();
@@ -147,68 +137,169 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDark;
-    final cardBg = isDark
-        ? const Color(0xEB111317)
-        : const Color(0xF2FFFFFF);
+    final sheetBg = isDark ? const Color(0xFF111317) : Colors.white;
     final txt = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF0F172A);
     final mut = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF526277);
+    final slide = _slides[_page];
+    final activePhoto = _showPicker ? _slides[2].photo : slide.photo;
 
     return Scaffold(
-      backgroundColor: isDark ? Colors.black : const Color(0xFF0A1730),
-      body: Stack(
-        fit: StackFit.expand,
+      backgroundColor: sheetBg,
+      body: Column(
         children: [
-          // Cross-fading campus photo background carousel (just like LandingScreen)
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 700),
-            child: Image.asset(
-              _bgCarouselSlides[_bgIdx],
-              key: ValueKey(_bgIdx),
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
+          // Upper Student Photo Hero Surface with Orbital Rings & Icons right on top!
+          Expanded(
+            flex: _showPicker ? 3 : 5,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 650),
+                  child: Image.asset(
+                    activePhoto,
+                    key: ValueKey(activePhoto),
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                  ),
+                ),
+                // Soft gradient scrim so student faces stay visible while orbital icons & logo pop
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x66060C18),
+                        Color(0x8A060C18),
+                        Color(0xB3060C18),
+                      ],
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      // Top Bar: Back arrow + step badge (NO Skip button)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                        child: Row(
+                          children: [
+                            if (_showPicker || _page > 0)
+                              LiquidTap(
+                                onTap: () {
+                                  if (_showPicker) {
+                                    if (widget.startAtPicker && context.canPop()) {
+                                      context.pop();
+                                    } else {
+                                      setState(() => _showPicker = false);
+                                    }
+                                  } else {
+                                    _pageCtrl.previousPage(
+                                      duration: const Duration(milliseconds: 300),
+                                      curve: Curves.easeOutCubic,
+                                    );
+                                  }
+                                },
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.36),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                                  ),
+                                  child: const Icon(Icons.arrow_back_rounded, size: 19, color: Colors.white),
+                                ),
+                              )
+                            else
+                              const SizedBox(width: 38, height: 38),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.36),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                              ),
+                              child: Text(
+                                _showPicker ? 'Bauchi State · 3 Campuses' : '${_page + 1} / ${_slides.length}',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Expanded(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            child: _showPicker
+                                ? const Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      BrandMark(size: 62),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        'Your Campus · Your Community · Your Connection',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : AnimatedBuilder(
+                                    animation: _orbitCtrl,
+                                    builder: (_, __) => _OrbitalHero(
+                                      progress: _orbitCtrl.value,
+                                      accent: slide.accent,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          // Soft depth scrim over carousel photos
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  const Color(0x88081020),
-                  const Color(0xB8081020),
-                ],
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+
+          // Curved Lower Claymorphic Sheet
+          Expanded(
+            flex: _showPicker ? 7 : 5,
+            child: Transform.translate(
+              offset: const Offset(0, -26),
               child: Container(
+                width: double.infinity,
                 decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.92),
-                    width: 1.4,
+                  color: sheetBg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.white,
+                      width: 1.4,
+                    ),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.65 : 0.28),
-                      blurRadius: 34,
-                      offset: const Offset(0, 16),
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 24,
+                      offset: const Offset(0, -6),
                     ),
                   ],
                 ),
-                clipBehavior: Clip.antiAlias,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 340),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
+                  duration: const Duration(milliseconds: 300),
                   child: _showPicker
                       ? _buildUniversityPicker(context, isDark: isDark, txt: txt, mut: mut)
-                      : _buildOrbitalIntro(context, isDark: isDark, txt: txt, mut: mut),
+                      : _buildIntroBody(context, txt: txt, mut: mut),
                 ),
               ),
             ),
@@ -218,185 +309,121 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
     );
   }
 
-  Widget _buildOrbitalIntro(
+  Widget _buildIntroBody(
     BuildContext context, {
-    required bool isDark,
     required Color txt,
     required Color mut,
   }) {
     final slide = _slides[_page];
     return Column(
-      key: const ValueKey('intro-stage'),
+      key: const ValueKey('intro-body'),
       children: [
-        // Top Bar: Back arrow + step counter (NO Skip button)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Row(
-            children: [
-              if (_page > 0)
-                LiquidTap(
-                  onTap: () => _pageCtrl.previousPage(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOutCubic,
-                  ),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                      shape: BoxShape.circle,
+        Expanded(
+          child: PageView.builder(
+            controller: _pageCtrl,
+            itemCount: _slides.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (_, i) {
+              final s = _slides[i];
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(26, 22, 26, 8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      s.eyebrow,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                        color: s.accent,
+                      ),
                     ),
-                    child: Icon(Icons.arrow_back_rounded, size: 20, color: txt),
-                  ),
-                )
-              else
-                const SizedBox(width: 40, height: 40),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(999),
+                    const SizedBox(height: 10),
+                    Text(
+                      s.title,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        height: 1.15,
+                        letterSpacing: -0.5,
+                        color: txt,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      s.subtitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.55,
+                        color: mut,
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  '${_page + 1} / ${_slides.length}',
-                  style: TextStyle(color: mut, fontWeight: FontWeight.w800, fontSize: 12),
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
-
-        // Orbital Rings Hero
-        Expanded(
-          flex: 5,
-          child: Center(
-            child: AnimatedBuilder(
-              animation: _orbitCtrl,
-              builder: (_, __) => _OrbitalHero(
-                progress: _orbitCtrl.value,
-                accent: slide.accent,
-                isDark: isDark,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(_slides.length, (i) {
+            final active = i == _page;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: active ? 28 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: active ? slide.accent : mut.withValues(alpha: 0.32),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 20),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: LiquidTap(
+              onTap: _nextSlide,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                width: double.infinity,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: slide.accent,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: slide.accent.withValues(alpha: 0.36),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _page == _slides.length - 1 ? 'Choose Your University' : 'Next',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 19),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
-
-        // Carousel Copy
-        Expanded(
-          flex: 4,
-          child: Column(
-            children: [
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageCtrl,
-                  itemCount: _slides.length,
-                  onPageChanged: (i) => setState(() => _page = i),
-                  itemBuilder: (_, i) {
-                    final s = _slides[i];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            s.eyebrow,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
-                              color: s.accent,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            s.title,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 29,
-                              fontWeight: FontWeight.w900,
-                              height: 1.15,
-                              letterSpacing: -0.5,
-                              color: txt,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            s.subtitle,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.55,
-                              color: mut,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // Expanding Pill Dots
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_slides.length, (i) {
-                  final active = i == _page;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: active ? 28 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: active ? slide.accent : mut.withValues(alpha: 0.32),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 20),
-
-              // Primary Pill CTA
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
-                child: LiquidTap(
-                  onTap: _nextSlide,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 280),
-                    width: double.infinity,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: slide.accent,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: slide.accent.withValues(alpha: 0.36),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _page == _slides.length - 1 ? 'Choose Your University' : 'Next',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 19),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ],
@@ -410,83 +437,37 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
     required Color mut,
   }) {
     final activeCode = ref.watch(universityProvider).code;
-    return Column(
-      key: const ValueKey('picker-stage'),
+    return ListView(
+      key: const ValueKey('picker-body'),
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Row(
-            children: [
-              LiquidTap(
-                onTap: () {
-                  if (widget.startAtPicker && context.canPop()) {
-                    context.pop();
-                  } else {
-                    setState(() => _showPicker = false);
-                  }
-                },
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.arrow_back_rounded, size: 20, color: txt),
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Bauchi State · 3 Campuses',
-                  style: TextStyle(color: mut, fontSize: 11.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+        Text(
+          'Choose Your University\nto Get Started',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w900,
+            height: 1.16,
+            letterSpacing: -0.4,
+            color: txt,
           ),
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-            children: [
-              const Center(child: BrandMark(size: 62)),
-              const SizedBox(height: 14),
-              Text(
-                'Choose Your University\nto Get Started',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  height: 1.16,
-                  letterSpacing: -0.4,
-                  color: txt,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Your feeds, faculties, PDF library, communities, and theme will tailor exclusively to your campus.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: mut, fontSize: 13.5, height: 1.5),
-              ),
-              const SizedBox(height: 22),
-
-              for (final u in kUniversityList) ...[
-                _UniversityCard(
-                  uni: u,
-                  isDark: isDark,
-                  selected: activeCode == u.code && ref.watch(universityProvider).chosen,
-                  onTap: () => _selectUniversity(u),
-                ),
-                const SizedBox(height: 14),
-              ],
-            ],
-          ),
+        const SizedBox(height: 8),
+        Text(
+          'Your feeds, faculties, PDF library, communities, and theme will tailor exclusively to your campus.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: mut, fontSize: 13.5, height: 1.5),
         ),
+        const SizedBox(height: 20),
+        for (final u in kUniversityList) ...[
+          _UniversityCard(
+            uni: u,
+            isDark: isDark,
+            selected: activeCode == u.code && ref.watch(universityProvider).chosen,
+            onTap: () => _selectUniversity(u),
+          ),
+          const SizedBox(height: 13),
+        ],
       ],
     );
   }
@@ -507,7 +488,7 @@ class _UniversityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = isDark ? const Color(0xFF1A1B1F) : Colors.white;
+    final surface = isDark ? const Color(0xFF1A1B1F) : const Color(0xFFF8FAFC);
     final txt = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF0F172A);
     final mut = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF526277);
 
@@ -524,7 +505,7 @@ class _UniversityCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: (selected ? uni.accent : Colors.black).withValues(alpha: isDark ? 0.30 : 0.08),
+              color: (selected ? uni.accent : Colors.black).withValues(alpha: isDark ? 0.30 : 0.07),
               blurRadius: 16,
               offset: const Offset(0, 7),
             ),
@@ -618,27 +599,25 @@ class _OrbitalHero extends StatelessWidget {
   const _OrbitalHero({
     required this.progress,
     required this.accent,
-    required this.isDark,
   });
 
   final double progress;
   final Color accent;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    const double size = 264;
+    const double size = 248;
     const double cx = size / 2;
     const double cy = size / 2;
     final double angle = progress * 2 * math.pi;
 
     final nodes = [
-      (radius: 106.0, offset: 0.0, bg: const Color(0xFF235347), icon: Icons.forum_rounded, text: null),
-      (radius: 106.0, offset: 2.1, bg: const Color(0xFF2563EB), icon: Icons.menu_book_rounded, text: null),
-      (radius: 106.0, offset: 4.2, bg: const Color(0xFF6B5560), icon: Icons.groups_rounded, text: null),
-      (radius: 74.0, offset: 1.05, bg: const Color(0xFF0A1730), icon: null, text: 'ATBU'),
-      (radius: 74.0, offset: 3.15, bg: const Color(0xFF3E3239), icon: null, text: 'FUHSA'),
-      (radius: 74.0, offset: 5.25, bg: const Color(0xFF051F20), icon: null, text: 'SAZU'),
+      (radius: 100.0, offset: 0.0, bg: const Color(0xFF235347), icon: Icons.forum_rounded, text: null),
+      (radius: 100.0, offset: 2.1, bg: const Color(0xFF2563EB), icon: Icons.menu_book_rounded, text: null),
+      (radius: 100.0, offset: 4.2, bg: const Color(0xFF6B5560), icon: Icons.groups_rounded, text: null),
+      (radius: 68.0, offset: 1.05, bg: const Color(0xFF0A1730), icon: null, text: 'ATBU'),
+      (radius: 68.0, offset: 3.15, bg: const Color(0xFF3E3239), icon: null, text: 'FUHSA'),
+      (radius: 68.0, offset: 5.25, bg: const Color(0xFF051F20), icon: null, text: 'SAZU'),
     ];
 
     return SizedBox(
@@ -650,29 +629,25 @@ class _OrbitalHero extends StatelessWidget {
           CustomPaint(
             size: const Size(size, size),
             painter: _OrbitalRingsPainter(
-              color: (isDark ? Colors.white : const Color(0xFF0F172A)).withValues(alpha: 0.10),
-              accent: accent.withValues(alpha: 0.20),
+              color: Colors.white.withValues(alpha: 0.24),
+              accent: Colors.white.withValues(alpha: 0.36),
             ),
           ),
-
           for (final n in nodes)
             Positioned(
-              left: cx + n.radius * math.cos(angle + n.offset) - (n.text != null ? 23 : 17),
-              top: cy + n.radius * math.sin(angle + n.offset) - (n.text != null ? 23 : 17),
+              left: cx + n.radius * math.cos(angle + n.offset) - (n.text != null ? 22 : 16),
+              top: cy + n.radius * math.sin(angle + n.offset) - (n.text != null ? 22 : 16),
               child: Container(
-                width: n.text != null ? 46 : 34,
-                height: n.text != null ? 46 : 34,
+                width: n.text != null ? 44 : 32,
+                height: n.text != null ? 44 : 32,
                 decoration: BoxDecoration(
                   color: n.bg,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF111317) : Colors.white,
-                    width: 2.4,
-                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2.0),
                   boxShadow: [
                     BoxShadow(
-                      color: n.bg.withValues(alpha: 0.35),
-                      blurRadius: 12,
+                      color: Colors.black.withValues(alpha: 0.40),
+                      blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
                   ],
@@ -683,30 +658,25 @@ class _OrbitalHero extends StatelessWidget {
                         n.text!,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 9.2,
+                          fontSize: 9,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.3,
                         ),
                       )
-                    : Icon(n.icon, size: 16, color: Colors.white),
+                    : Icon(n.icon, size: 15, color: Colors.white),
               ),
             ),
-
           Center(
             child: Container(
-              width: 94,
-              height: 94,
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    accent.withValues(alpha: isDark ? 0.28 : 0.16),
-                    accent.withValues(alpha: 0.0),
-                  ],
-                ),
+                color: Colors.black.withValues(alpha: 0.28),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.26), width: 1.4),
               ),
               alignment: Alignment.center,
-              child: const BrandMark(size: 72),
+              child: const BrandMark(size: 66),
             ),
           ),
         ],
@@ -733,10 +703,10 @@ class _OrbitalRingsPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
 
-    canvas.drawCircle(center, 52, accentRing);
-    canvas.drawCircle(center, 74, ringPaint);
-    canvas.drawCircle(center, 106, ringPaint);
-    canvas.drawCircle(center, 128, ringPaint..color = color.withValues(alpha: 0.05));
+    canvas.drawCircle(center, 48, accentRing);
+    canvas.drawCircle(center, 68, ringPaint);
+    canvas.drawCircle(center, 100, ringPaint);
+    canvas.drawCircle(center, 120, ringPaint..color = color.withValues(alpha: 0.14));
   }
 
   @override
