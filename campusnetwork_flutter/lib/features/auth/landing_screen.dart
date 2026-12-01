@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/university/university_provider.dart';
 import '../../core/widgets/form_templates.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import 'auth_provider.dart';
@@ -48,6 +49,14 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
   @override
   Widget build(BuildContext context) {
     final cn = context.cn;
+    final uni = ref.watch(activeUniversityProvider);
+    final isAtbu = uni.code == 'atbu';
+    final overlayColor = switch (uni.code) {
+      'fuhsa' => const Color(0xB32A0208),
+      'sazu' => const Color(0xB3032E23),
+      _ => const Color(0x990A0D16),
+    };
+
     return Scaffold(
       backgroundColor: cn.bg,
       body: Column(
@@ -69,9 +78,9 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                   ),
                 ),
                 Container(
-                  color: const Color(0x990A0D16),
+                  color: overlayColor,
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -82,11 +91,61 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                           style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -0.4),
                           children: [
                             const TextSpan(text: 'Campus', style: TextStyle(color: Colors.white)),
-                            TextSpan(text: 'Network', style: TextStyle(color: cn.success)),
+                            TextSpan(
+                              text: 'Network',
+                              style: TextStyle(color: isAtbu ? cn.success : uni.accentLight),
+                            ),
                           ],
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.34),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                        ),
+                        child: Text(
+                          uni.name,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ],
+                  ),
+                ),
+                // Switch University pill at top-right
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 10,
+                  right: 14,
+                  child: LiquidTap(
+                    onTap: () => context.go('/choose-university'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.42),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.swap_horiz_rounded, size: 15, color: isAtbu ? Colors.white : uni.accentLight),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${uni.shortName} · Switch',
+                            style: const TextStyle(color: Colors.white, fontSize: 11.8, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -100,7 +159,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
               offset: const Offset(0, -28),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(26, 30, 26, 18),
+                padding: const EdgeInsets.fromLTRB(26, 28, 26, 16),
                 decoration: BoxDecoration(
                   color: cn.surface,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
@@ -114,22 +173,51 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                         Text(
                           'Your Campus.\nYour Community.\nYour Connection.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1.18, color: cn.textPrimary),
+                          style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.18, color: cn.textPrimary),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
-                          'Discover campus conversations, explore academic PDF resources, and stay connected with ATBU.',
+                          uni.tagline,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: cn.textMuted, fontSize: 14.5, height: 1.5),
+                          style: TextStyle(color: cn.textMuted, fontSize: 14, height: 1.5),
                         ),
                       ],
                     ),
                     Column(
                       children: [
-                        ForestPillButton(
-                          label: 'Log In',
-                          onTap: () => showAuthSheet(context, initialRegister: false),
-                        ),
+                        if (isAtbu)
+                          ForestPillButton(
+                            label: 'Log In',
+                            onTap: () => showAuthSheet(context, initialRegister: false),
+                          )
+                        else
+                          LiquidTap(
+                            onTap: () => showAuthSheet(context, initialRegister: false),
+                            child: Container(
+                              width: double.infinity,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [uni.primary, uni.accent],
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: uni.accent.withValues(alpha: 0.36),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: const Text(
+                                'Log In',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15.5),
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 12),
                         LiquidTap(
                           onTap: () => showAuthSheet(context, initialRegister: true),
@@ -145,7 +233,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                             child: Text('Sign Up', style: TextStyle(color: cn.textPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         LiquidTap(
                           onTap: () {
                             ref.read(authProvider.notifier).enterAsGuest();
@@ -156,9 +244,12 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('Continue as Guest', style: TextStyle(color: cn.success, fontWeight: FontWeight.w700)),
+                                Text(
+                                  'Continue as Guest',
+                                  style: TextStyle(color: isAtbu ? cn.success : cn.accent, fontWeight: FontWeight.w700),
+                                ),
                                 const SizedBox(width: 4),
-                                Icon(Icons.chevron_right_rounded, size: 18, color: cn.success),
+                                Icon(Icons.chevron_right_rounded, size: 18, color: isAtbu ? cn.success : cn.accent),
                               ],
                             ),
                           ),
@@ -316,6 +407,7 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
   @override
   Widget build(BuildContext context) {
     final cn = context.cn;
+    final uni = ref.watch(activeUniversityProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     final title = switch (_mode) {
@@ -326,8 +418,8 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
       _AuthMode.forgotReset => 'New Password',
     };
     final subtitle = switch (_mode) {
-      _AuthMode.login => 'Login to your account',
-      _AuthMode.register => 'Join ATBU students on CampusNetwork',
+      _AuthMode.login => 'Login to your ${uni.shortName} account',
+      _AuthMode.register => 'Join ${uni.shortName} students on CampusNetwork',
       _AuthMode.forgotEmail => 'Enter your email for a 6-digit reset code',
       _AuthMode.forgotCode => 'Enter the code sent to ${_email.text.trim()}',
       _AuthMode.forgotReset => 'Choose and confirm your new password',

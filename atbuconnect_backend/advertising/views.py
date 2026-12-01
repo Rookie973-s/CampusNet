@@ -69,11 +69,13 @@ class CampaignViewSet(viewsets.ModelViewSet):
         return qs.filter(advertiser=u)
 
     def perform_create(self, serializer):
+        from departments.tenancy import get_request_university
         # Never treat submitted ad as paid or approved; allow draft or pending review only.
         raw_status = (self.request.data.get("save_as") or "pending").lower()
         initial_status = Campaign.Status.DRAFT if raw_status == "draft" else Campaign.Status.PENDING
         serializer.save(
             advertiser=self.request.user,
+            university=get_request_university(self.request),
             status=initial_status,
             payment_status=Campaign.PaymentStatus.UNPAID,
         )
@@ -408,8 +410,11 @@ class CampaignViewSet(viewsets.ModelViewSet):
         today = timezone.localdate()
         user_dept = getattr(getattr(u, "department", None), "name", None) if (u and u.is_authenticated) else None
 
+        from departments.tenancy import get_request_university
+        uni = get_request_university(request)
         qs = (
             Campaign.objects.filter(
+                university=uni,
                 status=Campaign.Status.ACTIVE,
                 start_date__lte=today,
                 end_date__gte=today,

@@ -18,6 +18,8 @@ import AuthorPopover from "./components/feed/AuthorPopover";
 
 import HomePage from "./pages/HomePage";
 import LandingPage, { SEEN_KEY, markSeen } from "./pages/LandingPage";
+import GlobalWelcomePage from "./pages/GlobalWelcomePage";
+import { useUniversity } from "./university";
 const FeedPage = lazy(() => import("./pages/FeedPage"));
 const StaffPage = lazy(() => import("./pages/StaffPage"));
 const QuestionPage = lazy(() => import("./pages/QuestionPage"));
@@ -63,6 +65,7 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, lang, setLang } = useI18n();
+  const { uni, uniCode, chosen, selectUniversity } = useUniversity();
   const { toasts, show: toast } = useToast();
 
   const [user, setUser] = useState(null);
@@ -98,7 +101,12 @@ export default function App() {
   useEffect(() => {
     if (!tokenStore.isLoggedIn()) return;
     fetchMe()
-      .then((u) => { setUser(u); refreshNotifs(); syncLanguage(u); })
+      .then((u) => {
+        setUser(u);
+        if (u?.university) selectUniversity(u.university, { markChosen: true });
+        refreshNotifs();
+        syncLanguage(u);
+      })
       .catch(() => { tokenStore.clear(); setUser(null); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -115,10 +123,23 @@ export default function App() {
 
   useEffect(() => {
     if (location.pathname !== "/") return;
+    if (tokenStore.isLoggedIn()) return;
+    if (!chosen) {
+      navigate("/intro", { replace: true });
+      return;
+    }
     let seen = "1";
     try { seen = localStorage.getItem(SEEN_KEY); } catch { /* ignore */ }
-    if (!seen && !tokenStore.isLoggedIn()) navigate("/welcome", { replace: true });
-  }, [location.pathname, navigate]);
+    if (!seen) navigate("/welcome", { replace: true });
+  }, [location.pathname, chosen, navigate]);
+
+  const handleSwitchUniversity = () => {
+    if (user) {
+      toast(`Signed in as a ${uni.shortName} member. Sign out first to switch to another university.`, "info");
+      return;
+    }
+    navigate("/choose-university");
+  };
 
   useEffect(() => { document.documentElement.className = theme; try { localStorage.setItem("cc_theme", theme); } catch { /* ignore */ } }, [theme]);
   useEffect(() => { setDrawerOpen(false); setViewQ(null); }, [location.pathname]);
@@ -139,13 +160,14 @@ export default function App() {
 
   const page = PATH_TO_PAGE[location.pathname] || (location.pathname.startsWith("/communities") ? "communities" : "home");
   const isHome = location.pathname === "/";
-  const isWelcome = location.pathname === "/welcome";
+  const isWelcome = location.pathname === "/welcome" || location.pathname === "/intro" || location.pathname === "/choose-university";
   const chromeless = isWelcome;
 
   const nav = (variant) => (
     <TopNav
       variant={variant} page={page} onNav={handleNav} user={user}
       onLogin={openLogin} onRegister={openRegister} onLogout={handleLogout}
+      onSwitchUniversity={handleSwitchUniversity}
       theme={theme} toggleTheme={toggleTheme}
       notifs={notifs} unread={unread}
       onMarkAll={() => { setNotifs((p) => p.map((n) => ({ ...n, unread: false }))); if (user) apiMarkAllRead().catch(() => {}); }}
@@ -174,13 +196,15 @@ export default function App() {
         <Suspense fallback={<div style={{ textAlign: "center", padding: "64px 20px", color: "var(--mut)" }}>Loading…</div>}>
         <Routes>
           <Route path="/" element={<HomePage nav={nav("hero")} onNav={handleNav} />} />
+          <Route path="/intro" element={<GlobalWelcomePage onLogin={openLogin} />} />
+          <Route path="/choose-university" element={<GlobalWelcomePage onLogin={openLogin} startAtPicker />} />
           <Route path="/welcome" element={<LandingPage onLogin={openLogin} onRegister={openRegister} />} />
           <Route path="/feed" element={
             viewQ
               ? <div style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px" }}>
                   <QuestionPage q={viewQ} onBack={() => setViewQ(null)} user={user} onLogin={promptLogin} toast={toast} />
                 </div>
-              : <FeedPage key={feedKey} user={user} onLogin={promptLogin} toast={toast} onViewQ={handleViewQ} />
+              : <FeedPage key={`${uniCode}-${feedKey}`} user={user} onLogin={promptLogin} toast={toast} onViewQ={handleViewQ} />
           } />
           <Route path="/q/:id" element={<QuestionRoute user={user} onLogin={promptLogin} toast={toast} />} />
           <Route path="/sug" element={<StaffPage user={user} onLogin={promptLogin} toast={toast} />} />
@@ -212,6 +236,7 @@ export default function App() {
         open={drawerOpen} onClose={() => setDrawerOpen(false)}
         page={page} onNav={handleNav}
         user={user} onLogout={handleLogout}
+        onSwitchUniversity={handleSwitchUniversity}
         toggleTheme={toggleTheme} theme={theme} unread={unread}
       />
 
@@ -232,13 +257,16 @@ export default function App() {
           onClose={() => { setAuthOpen(false); setResetToken(""); }}
           onSuccess={(u) => {
             markSeen();
+            if (u?.university) selectUniversity(u.university, { markChosen: true });
             setUser(u);
             setAuthOpen(false);
             setResetToken("");
             refreshNotifs();
             syncLanguage(u);
             toast(u ? t("toast.welcomeBack", { name: u.name }) : t("toast.welcome"), "success");
-            if (location.pathname === "/welcome") navigate("/", { replace: true });
+            if (location.pathname === "/welcome" || location.pathname === "/intro" || location.pathname === "/choose-university") {
+              navigate("/", { replace: true });
+            }
           }}
         />
       )}

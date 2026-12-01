@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/ads/ads_screen.dart';
 import '../../features/auth/auth_provider.dart';
+import '../../features/auth/global_welcome_screen.dart';
 import '../../features/auth/landing_screen.dart';
+import '../university/university_provider.dart';
 import '../../features/communities/communities_screen.dart';
 import '../../features/feed/feed_screen.dart';
 import '../../features/feed/question_detail_screen.dart';
@@ -57,19 +59,27 @@ class _AuthRouterRefresh extends ChangeNotifier {
         notifyListeners();
       }
     });
+    _uniSub = ref.listen<UniversityState>(universityProvider, (prev, next) {
+      if (prev == null || prev.chosen != next.chosen) {
+        notifyListeners();
+      }
+    });
   }
 
   late final ProviderSubscription<AuthState> _sub;
+  late final ProviderSubscription<UniversityState> _uniSub;
 
   @override
   void dispose() {
     _sub.close();
+    _uniSub.close();
     super.dispose();
   }
 }
 
-/// GoRouter Configuration (ZERO Home route on mobile!)
-/// - Unauthenticated launch -> /landing
+/// GoRouter Configuration (Multi-University Onboarding + Campus Shell):
+/// - First-time unauthenticated launch -> /intro (Global Welcome + University Selection)
+/// - Returning unauthenticated launch -> /landing (Dedicated University Welcome Screen)
 /// - Authenticated launch -> /feed directly
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _AuthRouterRefresh(ref);
@@ -81,16 +91,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authProvider);
       if (auth.booting) return null;
-      final onLanding = state.matchedLocation == '/landing';
-      if (!auth.isAuthenticated && !auth.guestEntered && !onLanding) {
-        return '/landing';
+      final uni = ref.read(universityProvider);
+      final loc = state.matchedLocation;
+      final onOnboarding = loc == '/landing' || loc == '/intro' || loc == '/choose-university';
+
+      if (!auth.isAuthenticated && !auth.guestEntered && !onOnboarding) {
+        return uni.chosen ? '/landing' : '/intro';
       }
-      if (auth.isAuthenticated && onLanding) {
+      if (auth.isAuthenticated && onOnboarding) {
         return '/feed';
       }
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/intro',
+        builder: (_, __) => const GlobalWelcomeScreen(startAtPicker: false),
+      ),
+      GoRoute(
+        path: '/choose-university',
+        builder: (_, __) => const GlobalWelcomeScreen(startAtPicker: true),
+      ),
       GoRoute(
         path: '/landing',
         builder: (_, __) => const LandingScreen(),

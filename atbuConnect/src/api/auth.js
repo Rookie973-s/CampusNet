@@ -1,4 +1,5 @@
 import { api, apiUpload, tokenStore } from "./client";
+import { getSelectedUniversity } from "../university";
 
 /** Flattens the Django MeSerializer shape into what the UI expects. */
 export function flattenMe(u) {
@@ -14,6 +15,7 @@ export function flattenMe(u) {
     bg: u.bg,
     avatarUrl: u.avatar_url || null,
     role: u.role,
+    university: u.university || "atbu",
     phone: u.phone || u.phone_number || "",
     phoneNumber: u.phone_number || u.phone || "",
     bio: u.bio,
@@ -67,6 +69,7 @@ export async function register({
     password,
     confirm_password: confirmPassword,
     department: department || null,
+    university: getSelectedUniversity(),
   };
   if (username) payload.username = username;
   if (matric) payload.matric_number = matric;

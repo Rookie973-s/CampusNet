@@ -3,6 +3,7 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 
+from departments.tenancy import DEFAULT_UNIVERSITY, UNIVERSITY_MAP, normalize_university
 from .models import Community, CommunityMembership
 
 User = get_user_model()
@@ -10,33 +11,43 @@ User = get_user_model()
 OFFICIAL_SLUG = "campusnetwork"
 
 
-def ensure_official_community():
-    """Ensure the official CampusNetwork community exists with the platform administrator as owner."""
+def ensure_official_community(university: str = DEFAULT_UNIVERSITY):
+    """Ensure the official CampusNetwork community exists for the requested university.
+    Preserves `slug="campusnetwork"` unchanged for ATBU, and creates dedicated official
+    communities for FUHSA and SAZU."""
+    uni = normalize_university(university)
+    meta = UNIVERSITY_MAP[uni]
+    slug = meta["official_community_slug"]
+    short = meta["short_name"]
     admin = (
         User.objects.filter(is_superuser=True).order_by("id").first()
         or User.objects.filter(role="admin").order_by("id").first()
         or User.objects.filter(is_staff=True).order_by("id").first()
     )
     comm, created = Community.objects.get_or_create(
-        slug=OFFICIAL_SLUG,
+        slug=slug,
         defaults={
-            "name": "CampusNetwork",
+            "university": uni,
+            "name": meta["official_community_name"],
             "description": (
-                "The official CampusNetwork (Cenet) community for announcements, platform updates, "
-                "campus-wide notices, and ATBU student news."
+                f"The official CampusNetwork (Cenet) community for announcements, platform updates, "
+                f"campus-wide notices, and {short} student news."
             ),
             "category": Community.Category.CAMPUS_LIFE,
-            "accent_color": "#2563EB",
+            "accent_color": meta["accent_color"],
             "visibility": Community.Visibility.PUBLIC,
             "rules": (
-                "1. Stay respectful and constructive.\n"
-                "2. Official updates are published by CampusNetwork administrators.\n"
-                "3. Keep discussions relevant to ATBU students and campus life."
+                f"1. Stay respectful and constructive.\n"
+                f"2. Official updates are published by CampusNetwork administrators.\n"
+                f"3. Keep discussions relevant to {short} students and campus life."
             ),
             "is_official": True,
             "creator": admin,
         },
     )
+    if comm.university != uni:
+        comm.university = uni
+        comm.save(update_fields=["university"])
     if admin:
         if comm.creator_id is None:
             comm.creator = admin
@@ -50,10 +61,11 @@ def ensure_official_community():
 
 
 def auto_follow_official_community(user):
-    """Automatically make a user follow the official CampusNetwork community."""
+    """Automatically make a user follow their university's official CampusNetwork community."""
     if not user or not user.pk:
         return None
-    comm = ensure_official_community()
+    uni = normalize_university(getattr(user, "university", DEFAULT_UNIVERSITY))
+    comm = ensure_official_community(uni)
     role = (
         CommunityMembership.Role.OWNER
         if (user.is_superuser or getattr(user, "role", None) == "admin")

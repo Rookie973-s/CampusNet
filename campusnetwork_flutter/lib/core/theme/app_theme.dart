@@ -129,6 +129,144 @@ class CampusColors extends ThemeExtension<CampusColors> {
     ],
   );
 
+  /// FUHSA Azare — Sophisticated Oxblood / Dark Red Palette
+  static const fuhsaDark = CampusColors(
+    background: Color(0xFF120609),
+    surface: Color(0xFF200B11),
+    surfaceElevated: Color(0xFF2D1119),
+    surfaceMuted: Color(0xFF18080D),
+    divider: Color(0xFF401A25),
+    textPrimary: Color(0xFFFAF1F3),
+    textSecondary: Color(0xFFBFA0A8),
+    textDisabled: Color(0xFF7D5C65),
+    accent: Color(0xFFE11D48),
+    onAccent: Colors.white,
+    accentSoft: Color(0x28E11D48),
+    success: Color(0xFF10B981),
+    successSoft: Color(0x2810B981),
+    warning: Color(0xFFF59E0B),
+    warningSoft: Color(0x28F59E0B),
+    danger: Color(0xFFFB7185),
+    dangerSoft: Color(0x28FB7185),
+    gold: Color(0xFFF59E0B),
+    scrim: Color(0xA6000000),
+    glassFill: Color(0xCC200B11),
+    glassBorder: Color(0x2BFFD1DC),
+    activityScale: [
+      Color(0xFF2D1119),
+      Color(0xFF5A1426),
+      Color(0xFF881337),
+      Color(0xFFBE123C),
+      Color(0xFFFB7185),
+    ],
+  );
+
+  static const fuhsaLight = CampusColors(
+    background: Color(0xFFFBF5F6),
+    surface: Color(0xFFFFFFFF),
+    surfaceElevated: Color(0xFFFFFFFF),
+    surfaceMuted: Color(0xFFF4E6E9),
+    divider: Color(0xFFE8D2D7),
+    textPrimary: Color(0xFF2A060E),
+    textSecondary: Color(0xFF6D454E),
+    textDisabled: Color(0xFFA6868E),
+    accent: Color(0xFF9F1239),
+    onAccent: Colors.white,
+    accentSoft: Color(0x1C9F1239),
+    success: Color(0xFF059669),
+    successSoft: Color(0x22059669),
+    warning: Color(0xFFD97706),
+    warningSoft: Color(0x22D97706),
+    danger: Color(0xFFDC2626),
+    dangerSoft: Color(0x1CDC2626),
+    gold: Color(0xFFD97706),
+    scrim: Color(0x662A060E),
+    glassFill: Color(0xD9FFFFFF),
+    glassBorder: Color(0xE6FFFFFF),
+    activityScale: [
+      Color(0xFFF4E6E9),
+      Color(0xFFFDA4AF),
+      Color(0xFFFB7185),
+      Color(0xFFE11D48),
+      Color(0xFF9F1239),
+    ],
+  );
+
+  /// SAZU Gadau — Distinct Royal Emerald & Warm Gold Palette
+  static const sazuDark = CampusColors(
+    background: Color(0xFF06110E),
+    surface: Color(0xFF0D1F1A),
+    surfaceElevated: Color(0xFF142D26),
+    surfaceMuted: Color(0xFF091814),
+    divider: Color(0xFF1F3E35),
+    textPrimary: Color(0xFFECF8F4),
+    textSecondary: Color(0xFF93B8AC),
+    textDisabled: Color(0xFF5A7E73),
+    accent: Color(0xFF10B981),
+    onAccent: Colors.white,
+    accentSoft: Color(0x2810B981),
+    success: Color(0xFF34D399),
+    successSoft: Color(0x2834D399),
+    warning: Color(0xFFFBBF24),
+    warningSoft: Color(0x28FBBF24),
+    danger: Color(0xFFF43F5E),
+    dangerSoft: Color(0x28F43F5E),
+    gold: Color(0xFFFBBF24),
+    scrim: Color(0xA6000000),
+    glassFill: Color(0xCC0D1F1A),
+    glassBorder: Color(0x2BD1FAE5),
+    activityScale: [
+      Color(0xFF142D26),
+      Color(0xFF065F46),
+      Color(0xFF047857),
+      Color(0xFF10B981),
+      Color(0xFF34D399),
+    ],
+  );
+
+  static const sazuLight = CampusColors(
+    background: Color(0xFFF2F8F5),
+    surface: Color(0xFFFFFFFF),
+    surfaceElevated: Color(0xFFFFFFFF),
+    surfaceMuted: Color(0xFFE4F0EB),
+    divider: Color(0xFFCFE3DA),
+    textPrimary: Color(0xFF063024),
+    textSecondary: Color(0xFF3E6357),
+    textDisabled: Color(0xFF7FA397),
+    accent: Color(0xFF059669),
+    onAccent: Colors.white,
+    accentSoft: Color(0x1C059669),
+    success: Color(0xFF059669),
+    successSoft: Color(0x22059669),
+    warning: Color(0xFFD97706),
+    warningSoft: Color(0x22D97706),
+    danger: Color(0xFFE11D48),
+    dangerSoft: Color(0x1CE11D48),
+    gold: Color(0xFFD97706),
+    scrim: Color(0x66063024),
+    glassFill: Color(0xD9FFFFFF),
+    glassBorder: Color(0xE6FFFFFF),
+    activityScale: [
+      Color(0xFFE4F0EB),
+      Color(0xFFA7F3D0),
+      Color(0xFF34D399),
+      Color(0xFF10B981),
+      Color(0xFF047857),
+    ],
+  );
+
+  static CampusColors forUniversity(String uniCode, {required bool isDark}) {
+    switch (uniCode.trim().toLowerCase()) {
+      case 'fuhsa':
+        return isDark ? fuhsaDark : fuhsaLight;
+      case 'sazu':
+        return isDark ? sazuDark : sazuLight;
+      case 'atbu':
+      default:
+        return isDark ? dark : light;
+    }
+  }
+
   @override
   CampusColors copyWith({Color? background}) => this;
 
@@ -172,8 +310,10 @@ class AppTheme {
   /// Can be disabled in offline unit/widget tests to avoid HTTP font fetches.
   static bool useGoogleFonts = true;
 
-  static ThemeData dark() => _build(Brightness.dark, CampusColors.dark);
-  static ThemeData light() => _build(Brightness.light, CampusColors.light);
+  static ThemeData dark([String uniCode = 'atbu']) =>
+      _build(Brightness.dark, CampusColors.forUniversity(uniCode, isDark: true));
+  static ThemeData light([String uniCode = 'atbu']) =>
+      _build(Brightness.light, CampusColors.forUniversity(uniCode, isDark: false));
 
   static ThemeData _build(Brightness brightness, CampusColors c) {
     final base = brightness == Brightness.dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);

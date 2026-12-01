@@ -1,9 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import Ic from "../components/Ic";
 import BrandMark from "../components/BrandMark";
+import { useUniversity } from "../university";
 
 export default function AboutPage() {
   const navigate = useNavigate();
+  const { uni } = useUniversity();
   return (
     <div style={{ maxWidth: 860, margin: "0 auto", padding: "24px 16px 40px" }}>
       <div className="raised fu" style={{ padding: "clamp(22px,4vw,40px)" }}>
@@ -11,13 +13,13 @@ export default function AboutPage() {
           <BrandMark size={52} />
           <div>
             <h1 style={{ fontSize: "clamp(24px,3.5vw,32px)", marginBottom: 2 }}>About CampusNetwork (Cenet)</h1>
-            <p style={{ color: "var(--mut)", fontSize: 14 }}>The Student Community &amp; Academic Hub for ATBU</p>
+            <p style={{ color: "var(--mut)", fontSize: 14 }}>The Student Community &amp; Academic Hub for {uni.shortName}</p>
           </div>
         </div>
 
         <p style={{ fontSize: 15, lineHeight: 1.75, color: "var(--txt)", marginBottom: 18 }}>
           <strong>CampusNetwork (Cenet)</strong> connects students, class representatives, verified Student Union
-          Government (SUG) officials, and academic departments across Abubakar Tafawa Balewa University in one unified,
+          Government (SUG) officials, and academic departments across {uni.name} in one unified,
           student-first platform.
         </p>
 

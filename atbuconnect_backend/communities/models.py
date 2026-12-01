@@ -5,6 +5,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
+from departments.tenancy import DEFAULT_UNIVERSITY, UNIVERSITY_CHOICES
+
 User = settings.AUTH_USER_MODEL
 
 
@@ -39,6 +41,9 @@ class Community(models.Model):
         PUBLIC = "public", "Public"
         PRIVATE = "private", "Private"
 
+    university = models.CharField(
+        max_length=16, choices=UNIVERSITY_CHOICES, default=DEFAULT_UNIVERSITY, db_index=True
+    )
     name = models.CharField(max_length=120)
     slug = models.SlugField(max_length=140, unique=True)
     description = models.TextField(max_length=1200)

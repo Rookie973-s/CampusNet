@@ -154,7 +154,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
               children: [
                 SageInputField(
                   controller: nameCtrl,
-                  hint: 'Community Name (e.g. ATBU Robotics Club)',
+                  hint: 'Community Name (e.g. Campus Robotics Club)',
                   icon: Icons.groups_rounded,
                 ),
                 const SizedBox(height: 11),

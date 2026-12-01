@@ -182,6 +182,8 @@ CORS_ALLOWED_ORIGINS = env.list(
     default=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000"],
 )
 CORS_ALLOW_CREDENTIALS = True
+from corsheaders.defaults import default_headers as _cors_default_headers
+CORS_ALLOW_HEADERS = list(_cors_default_headers) + ["x-university", "idempotency-key"]
 
 
 # ── Email (staff application notifications, password resets, verification) ──

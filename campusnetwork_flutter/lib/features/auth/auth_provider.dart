@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/university/university_provider.dart';
 
 class AuthState {
   const AuthState({
@@ -33,11 +34,12 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._api) : super(const AuthState()) {
+  AuthNotifier(this._api, this._onSyncUniversity) : super(const AuthState()) {
     bootstrap();
   }
 
   final ApiClient _api;
+  final Future<void> Function(String uniCode) _onSyncUniversity;
 
   Future<void> bootstrap() async {
     try {
@@ -48,6 +50,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
       final res = await _api.dio.get('/auth/me/');
       final u = CNUser.fromJson(Map<String, dynamic>.from(res.data as Map));
+      await _onSyncUniversity(u.university);
       state = AuthState(user: u, booting: false, guestEntered: true);
     } catch (_) {
       state = state.copyWith(booting: false, clearUser: true);
@@ -66,6 +69,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       refresh: data['refresh']?.toString(),
     );
     final u = CNUser.fromJson(Map<String, dynamic>.from(data['user'] as Map));
+    await _onSyncUniversity(u.university);
     state = AuthState(user: u, booting: false, guestEntered: true);
   }
 
@@ -84,6 +88,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       'email': email,
       'password': password,
       'confirm_password': confirmPassword,
+      'university': currentSelectedUniversity,
     });
     final data = Map<String, dynamic>.from(res.data as Map);
     await _api.tokens.saveTokens(
@@ -91,6 +96,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       refresh: data['refresh']?.toString(),
     );
     final u = CNUser.fromJson(Map<String, dynamic>.from(data['user'] as Map));
+    await _onSyncUniversity(u.university);
     state = AuthState(user: u, booting: false, guestEntered: true);
   }
 
@@ -102,6 +108,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final res = await _api.dio.get('/auth/me/');
       final u = CNUser.fromJson(Map<String, dynamic>.from(res.data as Map));
+      await _onSyncUniversity(u.university);
       state = state.copyWith(user: u);
     } catch (_) {}
   }
@@ -113,7 +120,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>(
-  (ref) => AuthNotifier(ref.watch(apiClientProvider)),
+  (ref) => AuthNotifier(
+    ref.watch(apiClientProvider),
+    (uniCode) => ref.read(universityProvider.notifier).select(uniCode, markChosen: true),
+  ),
 );
 
 /// Resilient Faculties / Departments provider:
@@ -122,10 +132,11 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>(
 /// - Retries once automatically on Render cold-start/network hiccup, and exposes
 ///   `ensureLoaded()` so Feed/SUG/Library/Forms never get permanently stuck showing only "All Faculties".
 class DepartmentsNotifier extends StateNotifier<AsyncValue<List<DepartmentItem>>> {
-  DepartmentsNotifier() : super(const AsyncValue.loading()) {
+  DepartmentsNotifier(this._uniCode) : super(const AsyncValue.loading()) {
     load();
   }
 
+  final String _uniCode;
   bool _loading = false;
 
   Future<void> load({bool force = false}) async {
@@ -138,7 +149,10 @@ class DepartmentsNotifier extends StateNotifier<AsyncValue<List<DepartmentItem>>
           baseUrl: kApiBase,
           connectTimeout: const Duration(seconds: 35),
           receiveTimeout: const Duration(seconds: 45),
-          headers: {'Accept': 'application/json'},
+          headers: {
+            'Accept': 'application/json',
+            'X-University': _uniCode,
+          },
         ),
       );
       Response<dynamic> res;
@@ -174,7 +188,10 @@ class DepartmentsNotifier extends StateNotifier<AsyncValue<List<DepartmentItem>>
 }
 
 final departmentsProvider = StateNotifierProvider<DepartmentsNotifier, AsyncValue<List<DepartmentItem>>>(
-  (_) => DepartmentsNotifier(),
+  (ref) {
+    final uniCode = ref.watch(universityProvider.select((s) => s.code));
+    return DepartmentsNotifier(uniCode);
+  },
 );
 
 /// Real-Time Notifications Controller (polls automatically every 10s without manual refresh!)

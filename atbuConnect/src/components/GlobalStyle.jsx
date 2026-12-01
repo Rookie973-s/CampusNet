@@ -136,7 +136,7 @@ const GlobalStyle = () => (
     .btn-ghost:hover{color:var(--txt);background:var(--surfH);box-shadow:var(--sh-1)}
 
     /* ── INPUTS (Global Soft 3D Claymorphism Capsules matching reference!) ── */
-    .inp,input[type="text"],input[type="email"],input[type="password"],input[type="search"],input[type="url"],input[type="tel"],input[type="date"],textarea,select.inp{
+    .inp,input[type="text"],input[type="email"],input[type="password"],input[type="search"]:not(.hs-input),input[type="url"],input[type="tel"],input[type="date"],textarea,select.inp{
       width:100%;height:48px;padding:0 16px;border-radius:var(--r-md);border:1.5px solid var(--brd);
       background:var(--clay-inp-grad);color:var(--txt);font-size:14.5px;font-weight:500;font-family:inherit;
       transition:border-color .18s,box-shadow .2s,transform .18s;box-shadow:var(--sh-1)
@@ -145,8 +145,8 @@ const GlobalStyle = () => (
     .inp.err{border-color:#EF4444;box-shadow:0 0 0 3px rgba(239,68,68,.18),var(--sh-1)}
     .field-err{color:#DC2626;font-size:12px;font-weight:600;margin-top:5px}
     .dark .field-err{color:#F87171}
-    .inp:focus,input:focus,textarea:focus,select.inp:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(37,99,235,.20),var(--sh-2);outline:none}
-    .inp::placeholder,input::placeholder,textarea::placeholder{color:var(--faint)}
+    .inp:focus,input:not(.hs-input):focus,textarea:focus,select.inp:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(37,99,235,.20),var(--sh-2);outline:none}
+    .inp::placeholder,input:not(.hs-input)::placeholder,textarea::placeholder{color:var(--faint)}
     select.inp{appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px}
     select,select.inp{color-scheme:inherit}
     select option,select.inp option{background-color:var(--surf);color:var(--txt)}

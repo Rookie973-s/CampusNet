@@ -495,14 +495,14 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                   <div style={{ padding: 16, borderRadius: 16, background: "var(--surfH)" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
                       <strong style={{ fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
-                        ATBU Student Verification Badge <VerifiedBadge size={18} />
+                        Student Verification Badge <VerifiedBadge size={18} />
                       </strong>
                       <span className="chip" style={{ cursor: "default", textTransform: "uppercase", fontSize: 11 }}>
                         Status: {(verStatus?.status || (user.isVerifiedStudent ? "approved" : "not_applied")).replace("_", " ")}
                       </span>
                     </div>
                     <p style={{ fontSize: 13.5, color: "var(--mut)", lineHeight: 1.6 }}>
-                      Verified ATBU Students receive a unique animated checkmark badge (distinct from SUG shield badges) plus exclusive platform benefits:
+                      Verified Students receive a unique animated checkmark badge (distinct from SUG shield badges) plus exclusive platform benefits:
                       <strong> edit your own posts, delete your posts anytime (no 24h limit), longer posts up to 1,200 words, unlimited username changes, prioritized comments, and optional ad-free browsing!</strong>
                     </p>
                   </div>

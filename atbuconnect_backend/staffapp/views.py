@@ -46,7 +46,14 @@ class StaffApplicationViewSet(
         wanted = self.request.query_params.get("status")
         if wanted in dict(StaffApplication.Status.choices):
             qs = qs.filter(status=wanted)
+        uni_q = (self.request.query_params.get("university") or "").strip().lower()
+        if uni_q:
+            qs = qs.filter(university=uni_q)
         return qs
+
+    def perform_create(self, serializer):
+        from departments.tenancy import get_request_university
+        serializer.save(university=get_request_university(self.request))
 
     @action(detail=False, methods=["get"], url_path="status")
     def check_status(self, request):

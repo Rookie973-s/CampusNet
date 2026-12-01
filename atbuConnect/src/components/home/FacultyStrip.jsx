@@ -4,6 +4,7 @@ import Ic from '../Ic';
 import { Skel } from '../ui/shared';
 import { listDepartments } from '../../api/departments';
 import { useI18n } from '../../i18n';
+import { useUniversity } from '../../university';
 
 /**
  * Slow horizontal marquee of the REAL faculties (departments API). Pauses on hover/focus
@@ -12,6 +13,7 @@ import { useI18n } from '../../i18n';
  */
 export default function FacultyStrip() {
   const { t } = useI18n();
+  const { uniCode } = useUniversity();
   const navigate = useNavigate();
   const [depts, setDepts] = useState([]);
   const [state, setState] = useState("loading");
@@ -20,9 +22,10 @@ export default function FacultyStrip() {
 
   useEffect(() => {
     let live = true;
+    setState("loading");
     listDepartments().then((d) => { if (live) { setDepts(d); setState("ok"); } }).catch(() => live && setState("error"));
     return () => { live = false; };
-  }, []);
+  }, [uniCode]);
 
   const open = (name) => navigate(`/feed?topic=${encodeURIComponent(name)}`);
   const animate = !reduce.current && depts.length >= 4;

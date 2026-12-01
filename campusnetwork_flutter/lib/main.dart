@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/navigation/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/university/university_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,10 +45,12 @@ Future<void> main() async {
       );
 
   final savedMode = await loadSavedThemeMode();
+  final savedUni = await loadSavedUniversityState();
   runApp(
     ProviderScope(
       overrides: [
         initialThemeModeProvider.overrideWithValue(savedMode),
+        initialUniversityProvider.overrideWithValue(savedUni),
       ],
       child: const CampusNetworkApp(),
     ),
@@ -61,14 +64,16 @@ class CampusNetworkApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     final mode = ref.watch(themeModeProvider);
+    final uniCode = ref.watch(universityProvider.select((s) => s.code));
     final platformDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final isDark = mode == ThemeMode.dark || (mode == ThemeMode.system && platformDark);
+    final activeColors = CampusColors.forUniversity(uniCode, isDark: isDark);
 
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-        systemNavigationBarColor: isDark ? CNColors.bg : Colors.white,
+        systemNavigationBarColor: activeColors.background,
         systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
     );
@@ -76,8 +81,8 @@ class CampusNetworkApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'CampusNetwork',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(uniCode),
+      darkTheme: AppTheme.dark(uniCode),
       themeMode: mode,
       routerConfig: router,
     );

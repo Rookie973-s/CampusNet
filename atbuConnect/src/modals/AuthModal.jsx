@@ -282,7 +282,7 @@ function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess })
                 {fpStep === 1 && (
                   <form onSubmit={handleSendCode} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <Field id={`${uid}-fpe`} label="Registered Email" type="email" value={fpEmail}
-                      onChange={(e) => setFpEmail(e.target.value)} placeholder="student@atbu.edu.ng" disabled={loading} />
+                      onChange={(e) => setFpEmail(e.target.value)} placeholder="you@example.com" disabled={loading} />
                     <button className="auth-btn" type="submit" disabled={loading}>
                       {loading ? <><Spinner />Sending code…</> : "Send Verification Code"}
                     </button>
@@ -334,7 +334,7 @@ function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess })
                 {error && <div className="auth-alert" role="alert">{error}</div>}
                 <form onSubmit={handleCheckSug} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <Field id={`${uid}-sge`} label="Application Email" type="email" value={sugEmail}
-                    onChange={(e) => setSugEmail(e.target.value)} placeholder="your.email@atbu.edu.ng" disabled={loading} />
+                    onChange={(e) => setSugEmail(e.target.value)} placeholder="you@example.com" disabled={loading} />
                   <button className="auth-btn" type="submit" disabled={loading}>
                     {loading ? <><Spinner />Checking…</> : "Check Status"}
                   </button>

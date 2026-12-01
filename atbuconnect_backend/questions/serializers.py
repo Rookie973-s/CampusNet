@@ -343,7 +343,12 @@ class QuestionCreateSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         tags = validated_data.pop("tags", [])
-        question = Question.objects.create(author=self.context["request"].user, **validated_data)
+        author = self.context["request"].user
+        question = Question.objects.create(
+            author=author,
+            university=getattr(author, "university", "atbu"),
+            **validated_data,
+        )
         question.tags.set(tags)
         for pos, (kind, f, w, h, d) in enumerate(getattr(self, "_media", [])):
             QuestionMedia.objects.create(

@@ -5,6 +5,7 @@ import { Modal, Skel } from "../components/ui/shared";
 import {
   COMMUNITY_CATEGORIES, listCommunities, createCommunity, followCommunity, unfollowCommunity,
 } from "../api/communities";
+import { useUniversity } from "../university";
 
 const ACCENTS = ["#2563EB", "#10B981", "#8B5CF6", "#F97316", "#EC4899", "#0EA5E9", "#14B8A6", "#EAB308"];
 
@@ -78,6 +79,7 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
   const navigate = useNavigate();
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
+  const { uni } = useUniversity();
   const [sort, setSort] = useState("popular");
   const [communities, setCommunities] = useState([]);
   const [myComms, setMyComms] = useState([]);
@@ -159,7 +161,7 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
       <header className="comm-header fu">
         <div>
           <h1>Communities</h1>
-          <p>Discover, follow, and connect around shared ATBU interests, tech groups, sports, and departmental updates.</p>
+          <p>Discover, follow, and connect around shared {uni.shortName} interests, tech groups, sports, and departmental updates.</p>
         </div>
         <button
           type="button"
@@ -288,7 +290,7 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
 
             <div>
               <label className="lf-label" htmlFor="cm-name">Community Name *</label>
-              <input id="cm-name" className="inp" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="e.g. ATBU Tech Community" maxLength={120} />
+              <input id="cm-name" className="inp" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder={`e.g. ${uni.shortName} Tech Community`} maxLength={120} />
             </div>
 
             <div className="sug-2">

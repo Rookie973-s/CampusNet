@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from departments.tenancy import DEFAULT_UNIVERSITY, UNIVERSITY_CHOICES
+
 User = settings.AUTH_USER_MODEL
 
 
@@ -32,6 +34,9 @@ class Campaign(models.Model):
         REFUNDED = "refunded", "Refunded"
 
     advertiser = models.ForeignKey(User, on_delete=models.CASCADE, related_name="ad_campaigns")
+    university = models.CharField(
+        max_length=16, choices=UNIVERSITY_CHOICES, default=DEFAULT_UNIVERSITY, db_index=True
+    )
 
     # Step 1: Ad content
     name = models.CharField(max_length=140)

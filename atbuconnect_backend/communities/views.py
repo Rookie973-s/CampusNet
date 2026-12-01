@@ -51,9 +51,11 @@ class CommunityViewSet(viewsets.ModelViewSet):
     lookup_field = "slug"
 
     def get_queryset(self):
-        # Guarantee official CampusNetwork community exists
-        ensure_official_community()
-        qs = Community.objects.select_related("creator").annotate(
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        # Guarantee official CampusNetwork community exists for this university
+        ensure_official_community(uni)
+        qs = Community.objects.filter(university=uni).select_related("creator").annotate(
             n_followers=Count("memberships", distinct=True),
             n_posts=Count("posts", distinct=True),
             latest_post_at=Max("posts__created_at"),
@@ -90,7 +92,9 @@ class CommunityViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        comm = serializer.save(creator=self.request.user)
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        comm = serializer.save(creator=self.request.user, university=uni)
         CommunityMembership.objects.get_or_create(
             community=comm,
             user=self.request.user,

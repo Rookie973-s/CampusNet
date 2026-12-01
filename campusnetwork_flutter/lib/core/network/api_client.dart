@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../university/university_provider.dart';
+
 const String kApiBase = 'https://api.campusnetwork.com.ng/api';
 const String kWebOrigin = 'https://campusnetwork.com.ng';
 
@@ -137,6 +139,7 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          options.headers['X-University'] = currentSelectedUniversity;
           final access = await tokens.getAccess();
           if (access != null && access.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $access';

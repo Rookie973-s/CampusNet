@@ -422,7 +422,7 @@ export default function AdsPage({ user, onLogin, toast }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div>
                   <label className="lf-label">Campaign Name *</label>
-                  <input className="inp" value={wiz.name} onChange={(e) => setWiz((p) => ({ ...p, name: e.target.value }))} placeholder="e.g. ATBU Tech Week 2026" />
+                  <input className="inp" value={wiz.name} onChange={(e) => setWiz((p) => ({ ...p, name: e.target.value }))} placeholder={`e.g. ${uni.shortName} Tech Week 2026`} />
                 </div>
                 <div>
                   <label className="lf-label">Advertisement Headline *</label>
@@ -483,7 +483,7 @@ export default function AdsPage({ user, onLogin, toast }) {
               <div>
                 <label className="lf-label">Audience Scope</label>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {[["broad", "All ATBU Students (Broad)"], ["targeted", "Specific Faculties / Levels / Interests"]].map(([k, l]) => (
+                  {[["broad", `All ${uni.shortName} Students (Broad)`], ["targeted", "Specific Faculties / Levels / Interests"]].map(([k, l]) => (
                     <button key={k} type="button" className={`pill${wiz.audienceType === k ? " on" : ""}`} onClick={() => setWiz((p) => ({ ...p, audienceType: k }))}>{l}</button>
                   ))}
                 </div>
@@ -573,7 +573,7 @@ export default function AdsPage({ user, onLogin, toast }) {
               <dl className="sug-review">
                 <div><dt>Campaign Name</dt><dd>{wiz.name || "—"}</dd></div>
                 <div><dt>Headline</dt><dd>{wiz.headline || "—"}</dd></div>
-                <div><dt>Audience</dt><dd>{wiz.audienceType === "broad" ? "All ATBU Students" : `${wiz.faculties.join(", ") || "Any faculty"} · ${wiz.levels.join(", ") || "Any level"}`}</dd></div>
+                <div><dt>Audience</dt><dd>{wiz.audienceType === "broad" ? "All Campus Students" : `${wiz.faculties.join(", ") || "Any faculty"} · ${wiz.levels.join(", ") || "Any level"}`}</dd></div>
                 <div><dt>Placements</dt><dd>{wiz.placements.join(", ")}</dd></div>
                 <div><dt>Schedule</dt><dd>{wiz.startDate} to {wiz.endDate}</dd></div>
                 <div><dt>Total Price</dt><dd>₦{estimatedPrice.toLocaleString()} (NGN)</dd></div>

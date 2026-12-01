@@ -4,6 +4,7 @@ import Ic from '../components/Ic';
 import FeatureCarousel from '../components/home/FeatureCarousel';
 import FacultyStrip from '../components/home/FacultyStrip';
 import { useI18n } from '../i18n';
+import { useUniversity } from '../university';
 import bg1 from '../images/bg.webp';
 import bg2 from '../images/bgg.webp';
 import bg3 from '../images/bggg.webp';
@@ -20,6 +21,7 @@ const SLIDES = [bg1, bg2, bg3, bg4];
  */
 function HomePage({ nav, onNav }) {
   const { t } = useI18n();
+  const { uni, uniCode } = useUniversity();
   const navigate = useNavigate();
   const [slide, setSlide] = useState(0);
 
@@ -42,9 +44,9 @@ function HomePage({ nav, onNav }) {
 
         <div className="hero-inner">
           <div className="hero-copy">
-            <span className="hero-chip"><Ic n="cap" s={15} />Abubakar Tafawa Balewa University</span>
+            <span className="hero-chip"><Ic n="cap" s={15} />{uni.name}</span>
             <h1 id="hero-title">{t("hero.title")}</h1>
-            <p className="hero-sub">{t("hero.sub")}</p>
+            <p className="hero-sub">{uni.code === "atbu" ? t("hero.sub") : uni.heroSub}</p>
             <div className="hero-actions">
               <button type="button" className="hb hb--pri" onClick={() => onNav("feed")}>
                 <Ic n="msg" s={18} />{t("hero.browse")}
@@ -63,7 +65,7 @@ function HomePage({ nav, onNav }) {
         </div>
       </section>
 
-      <FacultyStrip />
+      <FacultyStrip key={uniCode} />
     </div>
   );
 }

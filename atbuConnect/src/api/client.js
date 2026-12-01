@@ -3,6 +3,8 @@
 // automatic Authorization headers, and silent access-token refresh
 // on 401 responses (one retry).
 
+import { getSelectedUniversity } from "../university";
+
 export const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
 
 /** Normalize relative or http:// media URLs against the API origin so images render consistently everywhere. */
@@ -116,7 +118,7 @@ export async function apiRequest(path, opts = {}) {
     throw new ApiError("You need to sign in first.", 401, null);
   }
 
-  const headers = {};
+  const headers = { "X-University": getSelectedUniversity() };
   if (!isForm) headers["Content-Type"] = "application/json";
   const access = tokenStore.getAccess();
   if (access) headers["Authorization"] = `Bearer ${access}`;
@@ -169,6 +171,7 @@ export function apiUpload(path, form, { method = "POST", onProgress, signal } = 
   const attempt = (retried) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `${API_BASE}${path}`);
+    xhr.setRequestHeader("X-University", getSelectedUniversity());
     const access = tokenStore.getAccess();
     if (access) xhr.setRequestHeader("Authorization", `Bearer ${access}`);
     if (onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };

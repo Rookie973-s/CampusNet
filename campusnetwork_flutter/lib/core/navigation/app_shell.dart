@@ -16,6 +16,7 @@ import '../motion/liquid_motion.dart';
 import '../network/api_client.dart';
 import '../theme/app_theme.dart';
 import '../theme/clay_system.dart';
+import '../university/university_provider.dart';
 import '../widgets/morphism_widgets.dart';
 import 'scroll_chrome.dart';
 
@@ -120,6 +121,7 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
     final c = context.cn;
     final unread = ref.watch(unreadNotificationsCountProvider);
     final user = ref.watch(authProvider.select((s) => s.user));
+    final uni = ref.watch(activeUniversityProvider);
     final chromeCtrl = ref.watch(chromeVisibilityProvider);
     final idx = widget.navigationShell.currentIndex;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 20;
@@ -287,6 +289,47 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                         ),
                       ),
                       const Spacer(),
+                      LiquidTap(
+                        onTap: () {
+                          if (user != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Signed in under ${uni.shortName}. Sign out to switch universities.'),
+                              ),
+                            );
+                          } else {
+                            context.push('/choose-university');
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: c.accentSoft,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: c.accent.withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                uni.shortName,
+                                style: TextStyle(color: c.accent, fontWeight: FontWeight.w900, fontSize: 11.5),
+                              ),
+                              if (user == null) ...[
+                                const SizedBox(width: 2),
+                                Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: c.accent),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                       LiquidTap(
                         onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
                         child: Container(
@@ -706,6 +749,7 @@ class _HamburgerDrawerState extends ConsumerState<_HamburgerDrawer> {
   Widget build(BuildContext context) {
     final c = context.cn;
     final dark = context.isDark;
+    final uni = ref.watch(activeUniversityProvider);
     final items = [
       (Icons.explore_outlined, 'Communities', '/communities'),
       (Icons.chat_bubble_outline_rounded, 'SUG Chats', '/chats'),
@@ -730,7 +774,7 @@ class _HamburgerDrawerState extends ConsumerState<_HamburgerDrawer> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('CampusNetwork', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: c.textPrimary)),
-                        Text('ATBU Student Hub', style: TextStyle(color: c.textSecondary, fontSize: 11.5)),
+                        Text('${uni.shortName} · ${uni.location}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.textSecondary, fontSize: 11.5)),
                       ],
                     ),
                   ),
@@ -738,6 +782,37 @@ class _HamburgerDrawerState extends ConsumerState<_HamburgerDrawer> {
                 ],
               ),
             ),
+            if (widget.user == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: LiquidTap(
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    context.push('/choose-university');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.accent.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.swap_horiz_rounded, size: 18, color: c.accent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Switch University (${uni.shortName})',
+                            style: TextStyle(color: c.accent, fontWeight: FontWeight.w800, fontSize: 13),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 17, color: c.accent),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Divider(height: 1, color: c.divider),
             Expanded(
               child: ListView(

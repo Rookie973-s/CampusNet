@@ -8,6 +8,8 @@ from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 
+from departments.tenancy import DEFAULT_UNIVERSITY, UNIVERSITY_CHOICES
+
 
 AVATAR_COLORS = [
     "#3B82F6", "#8B5CF6", "#F97316", "#10B981",
@@ -50,6 +52,9 @@ class User(AbstractUser):
 
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT)
+    university = models.CharField(
+        max_length=16, choices=UNIVERSITY_CHOICES, default=DEFAULT_UNIVERSITY, db_index=True
+    )
 
     # Shared / profile fields
     avatar_bg = models.CharField(max_length=7, default=random_avatar_color)
@@ -257,6 +262,9 @@ class StudentVerificationApplication(models.Model):
         INFO_REQUIRED = "info_required", "Additional Information Required"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="student_verification_applications")
+    university = models.CharField(
+        max_length=16, choices=UNIVERSITY_CHOICES, default=DEFAULT_UNIVERSITY, db_index=True
+    )
     faculty = models.ForeignKey(
         "departments.Department", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="student_verifications_faculty",

@@ -2,8 +2,15 @@ from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
 
-from .models import Department
+from .models import Department, University
 from library.models import AcademicDepartment
+
+
+@admin.register(University)
+class UniversityAdmin(admin.ModelAdmin):
+    list_display = ["code", "short_name", "name", "location", "primary_color", "accent_color", "is_active", "order"]
+    list_filter = ["is_active"]
+    search_fields = ["code", "short_name", "name"]
 
 
 class AcademicDepartmentInline(admin.TabularInline):
@@ -76,8 +83,9 @@ class DepartmentAdminForm(forms.ModelForm):
 class DepartmentAdmin(admin.ModelAdmin):
     form = DepartmentAdminForm
     inlines = [AcademicDepartmentInline]
-    list_display = ["name", "color_preview", "order", "count"]
-    ordering = ["order", "name"]
+    list_display = ["name", "university", "color_preview", "order", "count"]
+    list_filter = ["university"]
+    ordering = ["university", "order", "name"]
 
     @admin.display(description="Color")
     def color_preview(self, obj):

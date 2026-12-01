@@ -6,6 +6,7 @@ import NotifDropdown from './NotifDropdown';
 import UserDropdown from './UserDropdown';
 import { HamburgerIcon } from './MobileDrawer';
 import { useI18n } from '../../i18n';
+import { useUniversity } from '../../university';
 
 export const NAV_ITEMS = [
   { page: "home", labelKey: "nav.home" },
@@ -16,10 +17,11 @@ export const NAV_ITEMS = [
 ];
 
 export default function TopNav({
-  variant = "bar", page, onNav, user, onLogin, onRegister, onLogout,
+  variant = "bar", page, onNav, user, onLogin, onRegister, onLogout, onSwitchUniversity,
   theme, toggleTheme, notifs, unread, onMarkAll, onMarkOne, onClearAll, drawerOpen, onToggleDrawer, search,
 }) {
   const { t } = useI18n();
+  const { uni } = useUniversity();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -61,10 +63,21 @@ export default function TopNav({
 
   return (
     <header className={`tn tn--${variant}${variant === "bar" && hidden ? " tn--hidden" : ""}`} ref={wrap}>
-      <button type="button" className="tn-brand" onClick={() => onNav("home")} aria-label="CampusNetwork (Cenet) — home">
-        <BrandMark size={38} />
-        <span className="tn-brand-text">Campus<b>Network</b></span>
-      </button>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+        <button type="button" className="tn-brand" onClick={() => onNav("home")} aria-label={`CampusNetwork (${uni.shortName}) — home`}>
+          <BrandMark size={38} />
+          <span className="tn-brand-text">Campus<b>Network</b></span>
+        </button>
+        <button
+          type="button"
+          className="tn-uni-pill"
+          onClick={() => onSwitchUniversity && onSwitchUniversity()}
+          title={user ? `${uni.name}` : `Switch university (currently ${uni.name})`}
+        >
+          <Ic n="cap" s={12} c="#fff" />
+          <span>{uni.shortName}</span>
+        </button>
+      </div>
 
       <nav className="tn-links" aria-label="Primary">
         {NAV_ITEMS.map((it) => (

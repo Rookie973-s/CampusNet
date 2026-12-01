@@ -21,6 +21,7 @@ class CNUser {
     this.questionsCount = 0,
     this.answersCount = 0,
     this.title = '',
+    this.university = 'atbu',
   });
 
   final int id;
@@ -42,6 +43,7 @@ class CNUser {
   final int questionsCount;
   final int answersCount;
   final String title;
+  final String university;
 
   factory CNUser.fromJson(Map<String, dynamic> j) {
     final fn = (j['first_name'] ?? '').toString();
@@ -68,6 +70,7 @@ class CNUser {
       questionsCount: (j['questions_count'] ?? j['questions'] as num?)?.toInt() ?? 0,
       answersCount: (j['answers_count'] ?? j['answers'] as num?)?.toInt() ?? 0,
       title: (j['title'] ?? '').toString(),
+      university: (j['university'] ?? 'atbu').toString().trim().toLowerCase(),
     );
   }
 }

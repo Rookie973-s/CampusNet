@@ -14,15 +14,15 @@ from .models import (
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     list_display = [
-        "username", "email", "first_name", "last_name", "role",
+        "username", "email", "first_name", "last_name", "university", "role",
         "is_verified_staff", "is_verified_student", "email_verified", "department",
     ]
-    list_filter = ["role", "is_verified_staff", "is_verified_student", "email_verified", "department"]
+    list_filter = ["university", "role", "is_verified_staff", "is_verified_student", "email_verified", "department"]
     search_fields = ["username", "email", "first_name", "last_name", "phone_number", "matric_number"]
     fieldsets = BaseUserAdmin.fieldsets + (
         ("CampusNetwork (Cenet) profile", {
             "fields": (
-                "role", "avatar_bg", "profile_picture", "phone", "phone_number", "bio",
+                "university", "role", "avatar_bg", "profile_picture", "phone", "phone_number", "bio",
                 "department", "is_online", "matric_number", "level",
                 "staff_id", "title", "is_verified_staff", "is_verified_student",
                 "email_verified", "hide_ads", "language",

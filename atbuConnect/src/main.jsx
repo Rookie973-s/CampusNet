@@ -4,13 +4,16 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import './styles/clay.css'
 import { I18nProvider } from './i18n'
+import { UniversityProvider } from './university'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <I18nProvider>
-        <App />
-      </I18nProvider>
+      <UniversityProvider>
+        <I18nProvider>
+          <App />
+        </I18nProvider>
+      </UniversityProvider>
     </BrowserRouter>
   </StrictMode>
 )

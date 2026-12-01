@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/university/university_provider.dart';
 import '../../core/widgets/morphism_widgets.dart';
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key, this.isAdsShortcut = false});
   final bool isAdsShortcut;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cn = context.cn;
+    final uni = ref.watch(activeUniversityProvider);
     return Scaffold(
       backgroundColor: cn.bg,
       appBar: AppBar(
@@ -35,7 +38,7 @@ class AboutScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('CampusNetwork (Cenet)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: cn.textPrimary)),
-                          Text('The Student Community & Academic Hub for ATBU', style: TextStyle(color: cn.textMuted, fontSize: 12.5)),
+                          Text('The Student Community & Academic Hub for ${uni.shortName}', style: TextStyle(color: cn.textMuted, fontSize: 12.5)),
                         ],
                       ),
                     ),

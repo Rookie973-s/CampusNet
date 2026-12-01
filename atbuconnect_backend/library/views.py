@@ -52,7 +52,9 @@ class CourseViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        qs = Course.objects.select_related("academic_department__faculty")
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        qs = Course.objects.filter(academic_department__faculty__university=uni).select_related("academic_department__faculty")
         return _apply_course_filters(qs, self.request.query_params)
 
 
@@ -64,7 +66,12 @@ class DocumentViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
+        from departments.tenancy import get_request_university
         qs = Document.objects.select_related("course__academic_department__faculty", "uploaded_by")
+        # Allow signed-URL download streams to look up the signed document directly
+        if self.action != "file":
+            uni = get_request_university(self.request)
+            qs = qs.filter(course__academic_department__faculty__university=uni)
         p = self.request.query_params
         qs = _apply_course_filters(qs, p, prefix="course__")
         q = (p.get("q") or "").strip()
@@ -129,8 +136,10 @@ def folders(request):
     Filters: level, faculty, department, q (course code/title or document title)."""
     if conf.REQUIRE_LOGIN_TO_BROWSE() and not getattr(request.user, "is_authenticated", False):
         return Response({"detail": "Authentication credentials were not provided."}, status=401)
+    from departments.tenancy import get_request_university
+    uni = get_request_university(request)
     p = request.query_params
-    qs = Course.objects.select_related("academic_department__faculty")
+    qs = Course.objects.filter(academic_department__faculty__university=uni).select_related("academic_department__faculty")
     qs = _apply_course_filters(qs, p)
     q = (p.get("q") or "").strip()
     doc_filter = Q()
@@ -159,13 +168,19 @@ def catalog(request):
     """Levels -> faculties -> departments for the filter dropdowns (real rows only)."""
     if conf.REQUIRE_LOGIN_TO_BROWSE() and not getattr(request.user, "is_authenticated", False):
         return Response({"detail": "Authentication credentials were not provided."}, status=401)
+    from departments.tenancy import get_request_university
+    from departments.views import ensure_university_catalog_seeded
+    uni = get_request_university(request)
+    if not Department.objects.filter(university=uni).exists():
+        ensure_university_catalog_seeded(only_code=uni)
     by_faculty = {}
-    for d in AcademicDepartment.objects.order_by("name"):
+    for d in AcademicDepartment.objects.filter(faculty__university=uni).order_by("name"):
         by_faculty.setdefault(d.faculty_id, []).append({"id": d.pk, "name": d.name})
     return Response({
+        "university": uni,
         "levels": conf.LEVELS(),
         "faculties": [{"id": f.pk, "name": f.name, "departments": by_faculty.get(f.pk, [])}
-                      for f in Department.objects.all()],
+                      for f in Department.objects.filter(university=uni)],
     })
 
 

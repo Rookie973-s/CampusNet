@@ -592,7 +592,7 @@ class _AdWizardScreenState extends ConsumerState<_AdWizardScreen> {
         summary:
             'Promote your student brand, tutorial, event, or campus service natively across Feeds, Library, Communities & Comments.',
         highlights: const [
-          (Icons.groups_rounded, 'Target all ATBU students or narrow down to a specific faculty'),
+          (Icons.groups_rounded, 'Target all campus students or narrow down to a specific faculty'),
           (Icons.visibility_outlined, 'Fair multi-campaign rotation with real impressions & clicks tracking'),
           (Icons.account_balance_wallet_outlined, 'Student-friendly budgets strictly capped at ₦5,000'),
           (Icons.insights_rounded, 'Live analytics dashboard with pause & resume anytime'),

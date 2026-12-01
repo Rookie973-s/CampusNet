@@ -7,6 +7,7 @@ import UserAvatar from '../ui/UserAvatar';
 import VerifiedBadge from '../ui/VerifiedBadge';
 import { TRENDING } from '../../data';
 import { listTrendingTopics } from '../../api/questions';
+import { useUniversity } from '../../university';
 
 function HamburgerIcon({ open }) {
   return (
@@ -35,8 +36,9 @@ function HamburgerIcon({ open }) {
  * Dark/Light theme toggle switch, and Sign Out button (when signed in).
  * Sign In / Join Free now live in the upper mobile TopNav instead of inside the drawer.
  */
-function MobileDrawer({ open, onClose, page, onNav, user, onLogout, toggleTheme, theme, unread }) {
+function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniversity, toggleTheme, theme, unread }) {
   const navigate = useNavigate();
+  const { uni } = useUniversity();
   const [topics, setTopics] = useState([]);
 
   useEffect(() => {
@@ -78,7 +80,7 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, toggleTheme,
             <BrandMark size={36} />
             <div>
               <div style={{ color: "#fff", fontWeight: 700, fontSize: 15, lineHeight: 1.1 }}>CampusNetwork</div>
-              <div style={{ color: "rgba(255,255,255,.55)", fontSize: 11 }}>Cenet Student Hub</div>
+              <div style={{ color: "rgba(255,255,255,.68)", fontSize: 11 }}>{uni.shortName} · {uni.location}</div>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close menu"
@@ -111,6 +113,16 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, toggleTheme,
 
         {/* Remaining menu content: SUG Access + Trending Now topic discovery */}
         <div style={{ flex: 1, overflowY: "auto", padding: "8px 0" }}>
+          <button
+            type="button"
+            className="mob-drawer-item"
+            onClick={() => { onClose(); onSwitchUniversity && onSwitchUniversity(); }}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Ic n="cap" s={17} c="var(--accent)" />
+            </span>
+            <span>{user ? `Campus: ${uni.shortName}` : `Switch University (${uni.shortName})`}</span>
+          </button>
           <button
             type="button"
             className={`mob-drawer-item${page === "apply" ? " on" : ""}`}

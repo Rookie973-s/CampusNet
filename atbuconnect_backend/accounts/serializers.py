@@ -56,7 +56,7 @@ class UserPublicSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "username", "name", "av", "bg", "avatar_url",
-            "staff", "is_verified_student", "dept",
+            "staff", "is_verified_student", "dept", "university",
         ]
 
     def get_avatar_url(self, obj):
@@ -90,7 +90,7 @@ class StaffDirectorySerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "name", "av", "bg", "avatar_url", "role", "dept", "online",
+            "id", "username", "name", "av", "bg", "avatar_url", "role", "dept", "university", "online",
             "rating", "sug_rating", "sug_ratings_count", "my_sug_rating",
             "answers", "bio", "email", "phone",
         ]
@@ -136,7 +136,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "name",
-            "av", "bg", "avatar_url", "role", "phone", "phone_number", "bio", "dept",
+            "av", "bg", "avatar_url", "role", "university", "phone", "phone_number", "bio", "dept",
             "matric_number", "level", "staff_id", "title", "is_verified_staff",
             "is_verified_student", "email_verified", "hide_ads", "has_usable_password",
             "username_changed_at", "can_change_username", "next_username_change_at",
@@ -144,7 +144,7 @@ class MeSerializer(serializers.ModelSerializer):
             "sug_rating", "sug_ratings_count", "language",
         ]
         read_only_fields = [
-            "id", "email", "role", "is_verified_staff", "is_verified_student",
+            "id", "email", "role", "university", "is_verified_staff", "is_verified_student",
             "email_verified", "staff_id", "title", "username_changed_at",
         ]
 
@@ -249,7 +249,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "name", "av", "bg", "avatar_url", "dept", "staff",
+            "id", "username", "name", "av", "bg", "avatar_url", "dept", "university", "staff",
             "is_verified_student", "title", "bio", "questions", "answers",
             "followers", "following", "is_following", "is_me",
             "sug_rating", "sug_ratings_count",
@@ -290,8 +290,11 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = [
             "username", "email", "first_name", "last_name", "password",
             "confirm_password", "phone_number", "phone", "matric_number",
-            "level", "department", "website",
+            "level", "department", "university", "website",
         ]
+        extra_kwargs = {
+            "university": {"required": False},
+        }
 
     def validate_username(self, value):
         uname = (value or "").strip()
@@ -333,8 +336,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
+        from departments.tenancy import get_request_university, normalize_university
         password = validated_data.pop("password")
-        user = User(**validated_data, role=User.Role.STUDENT)
+        req = self.context.get("request")
+        raw_uni = validated_data.pop("university", None)
+        uni = normalize_university(raw_uni, default="") or get_request_university(req)
+        user = User(**validated_data, university=uni, role=User.Role.STUDENT)
         user.set_password(password)
         user.save()
         return user

@@ -299,7 +299,9 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return pool
 
     def get_queryset(self):
-        qs = super().get_queryset().annotate(
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        qs = super().get_queryset().filter(university=uni).annotate(
             n_likes=Count("likes_set", distinct=True),
             n_up=Count("votes_set", filter=Q(votes_set__direction="up"), distinct=True),
             n_down=Count("votes_set", filter=Q(votes_set__direction="down"), distinct=True),
@@ -316,7 +318,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
             # Strict faculty filter: ONLY show posts belonging to this specific faculty
             # (never leak general/all-faculty posts when a user selects a specific faculty).
             from departments.models import Department
-            if Department.objects.filter(name__iexact=topic).exists():
+            if Department.objects.filter(university=uni, name__iexact=topic).exists():
                 qs = qs.filter(department__name__iexact=topic).distinct()
             else:
                 qs = qs.filter(
@@ -376,8 +378,13 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
         if include_community_posts:
             from communities.models import Community, CommunityPost
+            from departments.tenancy import get_request_university
+            uni = get_request_university(request)
             cp_qs = (
-                CommunityPost.objects.filter(community__visibility=Community.Visibility.PUBLIC)
+                CommunityPost.objects.filter(
+                    community__visibility=Community.Visibility.PUBLIC,
+                    community__university=uni,
+                )
                 .select_related("community", "author", "author__department")
                 .annotate(
                     n_likes=Count("likes_set", distinct=True),
@@ -434,10 +441,15 @@ class QuestionViewSet(viewsets.ModelViewSet):
         """
         from collections import defaultdict
         from communities.models import Community, CommunityPost
+        from departments.tenancy import get_request_university
 
+        uni = get_request_university(request)
         qs = list(self.get_queryset()[:180])
         cps = list(
-            CommunityPost.objects.filter(community__visibility=Community.Visibility.PUBLIC)
+            CommunityPost.objects.filter(
+                community__visibility=Community.Visibility.PUBLIC,
+                community__university=uni,
+            )
             .select_related("community", "author")
             .annotate(
                 n_likes=Count("likes_set", distinct=True),
@@ -994,9 +1006,12 @@ class UniversalSearchView(APIView):
 
         from communities.models import Community, CommunityPost, CommunityPostComment
         from communities.serializers import CommunitySerializer, CommunityPostSerializer
+        from departments.tenancy import get_request_university
 
-        # 1. People
-        people_qs = User.objects.filter(is_active=True).filter(
+        uni = get_request_university(request)
+
+        # 1. People (strictly within active university)
+        people_qs = User.objects.filter(is_active=True, university=uni).filter(
             Q(username__icontains=q)
             | Q(first_name__icontains=q)
             | Q(last_name__icontains=q)
@@ -1007,9 +1022,10 @@ class UniversalSearchView(APIView):
         ).select_related("department")[:15]
         people = UserPublicSerializer(people_qs, many=True, context={"request": request}).data
 
-        # 2. Posts (matching title, body, tags, faculty, author, OR comments on that post)
+        # 2. Posts (strictly within active university)
         posts_qs = (
-            Question.objects.select_related("author", "author__department", "department")
+            Question.objects.filter(university=uni)
+            .select_related("author", "author__department", "department")
             .prefetch_related("tags", "media", "poll_options")
             .filter(
                 Q(title__icontains=q)
@@ -1026,9 +1042,10 @@ class UniversalSearchView(APIView):
         )
         posts = QuestionListSerializer(posts_qs, many=True, context={"request": request}).data
 
-        # 3. Direct post comments matching keyword
+        # 3. Direct post comments matching keyword (strictly within active university)
         ans_qs = (
-            Answer.objects.select_related("author", "author__department", "question")
+            Answer.objects.filter(question__university=uni)
+            .select_related("author", "author__department", "question")
             .filter(Q(body__icontains=q) | Q(author__username__icontains=q))
             .order_by("-created_at")[:15]
         )
@@ -1045,8 +1062,10 @@ class UniversalSearchView(APIView):
             for a in ans_qs
         ]
 
-        # 4. Communities
-        comm_qs = Community.objects.filter(visibility=Community.Visibility.PUBLIC).filter(
+        # 4. Communities (strictly within active university)
+        comm_qs = Community.objects.filter(
+            visibility=Community.Visibility.PUBLIC, university=uni
+        ).filter(
             Q(name__icontains=q)
             | Q(description__icontains=q)
             | Q(category__icontains=q)
@@ -1054,9 +1073,12 @@ class UniversalSearchView(APIView):
         )[:12]
         communities = CommunitySerializer(comm_qs, many=True, context={"request": request}).data
 
-        # 5. Community posts (matching title, body, community name, author, OR community post comments!)
+        # 5. Community posts (strictly within active university)
         cp_qs = (
-            CommunityPost.objects.filter(community__visibility=Community.Visibility.PUBLIC)
+            CommunityPost.objects.filter(
+                community__visibility=Community.Visibility.PUBLIC,
+                community__university=uni,
+            )
             .select_related("community", "author", "author__department")
             .filter(
                 Q(title__icontains=q)
@@ -1073,9 +1095,12 @@ class UniversalSearchView(APIView):
             community_posts[idx]["community_slug"] = cp_obj.community.slug
             community_posts[idx]["community_name"] = cp_obj.community.name
 
-        # 6. Community comments
+        # 6. Community comments (strictly within active university)
         cc_qs = (
-            CommunityPostComment.objects.filter(post__community__visibility=Community.Visibility.PUBLIC)
+            CommunityPostComment.objects.filter(
+                post__community__visibility=Community.Visibility.PUBLIC,
+                post__community__university=uni,
+            )
             .select_related("author", "post", "post__community")
             .filter(Q(body__icontains=q))
             .order_by("-created_at")[:10]

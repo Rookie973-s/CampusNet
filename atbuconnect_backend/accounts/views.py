@@ -84,6 +84,11 @@ class RegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        try:
+            from communities.services import auto_follow_official_community
+            auto_follow_official_community(user)
+        except Exception:
+            pass
         _send_welcome_and_verification(user)
         return Response(
             {"user": MeSerializer(user, context={"request": request}).data, **tokens_for_user(user)},
@@ -429,22 +434,32 @@ class VerifyEmailView(APIView):
 
 
 class StaffDirectoryViewSet(generics.ListAPIView):
-    """GET /api/staff/ — verified SUG officials & staff directory (registered users only)."""
+    """GET /api/staff/ — verified SUG officials & staff directory scoped by university."""
 
-    queryset = User.objects.filter(
-        is_active=True, is_verified_staff=True
-    ).select_related("department")
     serializer_class = StaffDirectorySerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_fields = ["department__name"]
     search_fields = ["first_name", "last_name", "title", "username"]
 
+    def get_queryset(self):
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        return User.objects.filter(
+            is_active=True, is_verified_staff=True, university=uni
+        ).select_related("department")
+
 
 class StaffDetailView(generics.RetrieveAPIView):
-    queryset = User.objects.filter(is_active=True, is_verified_staff=True).select_related("department")
     serializer_class = StaffDirectorySerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        return User.objects.filter(
+            is_active=True, is_verified_staff=True, university=uni
+        ).select_related("department")
 
 
 class SUGRatingView(APIView):
@@ -503,16 +518,18 @@ class SUGRatingView(APIView):
 
 
 class UserSearchView(APIView):
-    """GET /api/users/search/?q=... — search registered users by username or name."""
+    """GET /api/users/search/?q=... — search registered users within the active university."""
 
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
+        from departments.tenancy import get_request_university
         q = (request.query_params.get("q") or "").strip().lstrip("@")
         if not q:
             return Response([])
+        uni = get_request_university(request)
         qs = (
-            User.objects.filter(is_active=True)
+            User.objects.filter(is_active=True, university=uni)
             .filter(
                 Q(username__icontains=q)
                 | Q(first_name__icontains=q)
@@ -525,11 +542,15 @@ class UserSearchView(APIView):
 
 
 class PublicProfileView(generics.RetrieveAPIView):
-    """GET /api/users/<id>/ — public profile card."""
+    """GET /api/users/<id>/ — public profile card scoped by university."""
 
-    queryset = User.objects.filter(is_active=True).select_related("department")
     serializer_class = PublicProfileSerializer
     permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        from departments.tenancy import get_request_university
+        uni = get_request_university(self.request)
+        return User.objects.filter(is_active=True, university=uni).select_related("department")
 
 
 class PublicProfileByUsernameView(APIView):
@@ -538,7 +559,12 @@ class PublicProfileByUsernameView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, username):
-        user = get_object_or_404(User.objects.select_related("department"), username__iexact=username, is_active=True)
+        from departments.tenancy import get_request_university
+        uni = get_request_university(request)
+        user = get_object_or_404(
+            User.objects.select_related("department"),
+            username__iexact=username, is_active=True, university=uni,
+        )
         return Response(PublicProfileSerializer(user, context={"request": request}).data)
 
 
@@ -548,7 +574,9 @@ class FollowView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def _target(self, request, pk):
-        target = get_object_or_404(User, pk=pk, is_active=True)
+        from departments.tenancy import get_request_university
+        uni = get_request_university(request)
+        target = get_object_or_404(User, pk=pk, is_active=True, university=uni)
         if target.pk == request.user.pk:
             return None
         return target
@@ -672,7 +700,12 @@ class StudentVerificationApplyView(APIView):
                 {"supporting_document": ["Please upload your Admission Form or Student ID card."]},
                 status=400,
             )
-        save_kwargs = {"user": user, "status": StudentVerificationApplication.Status.PENDING, "is_renewal": is_renewal}
+        save_kwargs = {
+            "user": user,
+            "university": user.university,
+            "status": StudentVerificationApplication.Status.PENDING,
+            "is_renewal": is_renewal,
+        }
         if is_renewal and not has_new_doc and prev_with_doc:
             save_kwargs["supporting_document"] = prev_with_doc.supporting_document
         app = ser.save(**save_kwargs)

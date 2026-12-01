@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from departments.tenancy import DEFAULT_UNIVERSITY, UNIVERSITY_CHOICES
+
 
 def sug_avatar_path(instance, filename):
     ext = (filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg")[:5]
@@ -17,6 +19,10 @@ class StaffApplication(models.Model):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+
+    university = models.CharField(
+        max_length=16, choices=UNIVERSITY_CHOICES, default=DEFAULT_UNIVERSITY, db_index=True
+    )
 
     # Step 1 — Personal Info
     first_name = models.CharField(max_length=100)
