@@ -982,12 +982,13 @@
 .lib-rep-notice a{color:var(--accent);font-weight:800;text-decoration:underline;overflow-wrap:anywhere}
 
 /* ───────── X-Style Smooth Transitions & iPhone / iOS Safari Polish ───────── */
+/* IMPORTANT: Never apply transform to .x-page-enter so position:fixed modals/overlays stay anchored to the viewport! */
 @keyframes xPageEnter{
-  from{opacity:0;transform:translate3d(0,8px,0)}
-  to{opacity:1;transform:translate3d(0,0,0)}
+  from{opacity:0}
+  to{opacity:1}
 }
 .x-page-enter{
-  animation:xPageEnter .2s cubic-bezier(.22,1,.36,1) both;
+  animation:xPageEnter .18s cubic-bezier(.22,1,.36,1);
   width:100%;max-width:100%;min-width:0;
 }
 

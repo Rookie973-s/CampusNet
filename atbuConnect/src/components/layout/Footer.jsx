@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 import Ic from "../Ic";
 import BrandMark from "../BrandMark";
-import { ANDROID_APK_URL } from "../AndroidAppPrompt";
+import { useLiveApkUrl } from "../AndroidAppPrompt";
 import { useUniversity } from "../../university";
 
 export default function Footer() {
   const { uni } = useUniversity();
+  const apkUrl = useLiveApkUrl();
   return (
     <footer className="site-footer" role="contentinfo">
       <div className="site-footer-inner">
@@ -20,7 +21,7 @@ export default function Footer() {
           <Link to="/about">About</Link>
           <Link to="/communities">Communities</Link>
           <Link to="/apply">SUG Access</Link>
-          <a href={ANDROID_APK_URL} target="_blank" rel="noopener noreferrer" className="site-footer-mail">
+          <a href={apkUrl} target="_blank" rel="noopener noreferrer" className="site-footer-mail">
             <Ic n="download" s={13} /> Android App (APK)
           </a>
           <a href="mailto:campusnetworkcenet@gmail.com" className="site-footer-mail">

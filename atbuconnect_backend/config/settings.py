@@ -288,18 +288,18 @@ if USE_S3_MEDIA:  # pragma: no cover
     AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME", default="")
     AWS_S3_REGION_NAME = env("AWS_S3_REGION_NAME", default="auto")
     AWS_S3_ENDPOINT_URL = env("AWS_S3_ENDPOINT_URL", default=None)
-elif USE_DB_MEDIA:
-    STORAGES = {
-        "default": {"BACKEND": "media_app.storage.DatabaseMediaStorage"},
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    }
     AWS_S3_CUSTOM_DOMAIN = env("AWS_S3_CUSTOM_DOMAIN", default=None)
     AWS_DEFAULT_ACL = None
     AWS_QUERYSTRING_AUTH = env.bool("AWS_QUERYSTRING_AUTH", default=False)
     AWS_S3_SIGNATURE_VERSION = "s3v4"
     if not LIBRARY_STORAGE:
         LIBRARY_STORAGE = "storages.backends.s3.S3Storage"
-    AWS_DEFAULT_ACL = None
-    AWS_QUERYSTRING_AUTH = False
+elif USE_DB_MEDIA:
+    STORAGES = {
+        "default": {"BACKEND": "media_app.storage.DatabaseMediaStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+    if not LIBRARY_STORAGE:
+        LIBRARY_STORAGE = "media_app.storage.DatabasePrivateStorage"
 
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])

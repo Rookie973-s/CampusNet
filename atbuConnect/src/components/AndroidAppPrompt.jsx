@@ -12,22 +12,41 @@ const DISMISS_DAYS = 7;
  */
 export const ANDROID_APK_URL =
   import.meta.env.VITE_ANDROID_APK_URL ||
-  "https://github.com/Rookie973-s/CampusNet/releases/latest/download/campusnetwork.apk";
+  "https://github.com/Rookie973-s/campusnetwork-releases/releases/latest/download/campusnetwork.apk";
 
 let _cachedApkUrl = null;
+let _cachedAt = 0;
 let _apkPromise = null;
+const _listeners = new Set();
 
-export function fetchLiveApkUrl() {
-  if (_cachedApkUrl) return Promise.resolve(_cachedApkUrl);
+function _notifyApkUrl(url) {
+  _listeners.forEach((fn) => {
+    try { fn(url); } catch { /* ignore */ }
+  });
+}
+
+export function fetchLiveApkUrl({ force = false } = {}) {
+  const now = Date.now();
+  if (!force && _cachedApkUrl && now - _cachedAt < 60000) {
+    return Promise.resolve(_cachedApkUrl);
+  }
   if (!_apkPromise) {
     _apkPromise = api
       .get("/app-version/", { auth: "none" })
       .then((d) => {
         const u = (d?.apk_url || "").trim();
-        _cachedApkUrl = u || ANDROID_APK_URL;
-        return _cachedApkUrl;
+        if (u) {
+          _cachedApkUrl = u;
+          _cachedAt = Date.now();
+          _notifyApkUrl(u);
+          return u;
+        }
+        return _cachedApkUrl || ANDROID_APK_URL;
       })
-      .catch(() => ANDROID_APK_URL);
+      .catch(() => _cachedApkUrl || ANDROID_APK_URL)
+      .finally(() => {
+        _apkPromise = null;
+      });
   }
   return _apkPromise;
 }
@@ -36,10 +55,13 @@ export function useLiveApkUrl() {
   const [url, setUrl] = useState(_cachedApkUrl || ANDROID_APK_URL);
   useEffect(() => {
     let alive = true;
-    fetchLiveApkUrl().then((u) => {
-      if (alive && u) setUrl(u);
-    });
-    return () => { alive = false; };
+    const onUpdate = (next) => { if (alive && next) setUrl(next); };
+    _listeners.add(onUpdate);
+    fetchLiveApkUrl().then(onUpdate);
+    return () => {
+      alive = false;
+      _listeners.delete(onUpdate);
+    };
   }, []);
   return url;
 }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Ic from '../Ic.jsx';
 import useDialog from '../../hooks/useDialog';
 
@@ -19,7 +20,7 @@ const ToastContainer = ({toasts}) => (
    and an optional themed close button (showClose) for modals that don't draw their own. */
 const Modal = ({onClose,children,maxW=500,label="Dialog",dismissible=true,showClose=false}) => {
   const { ref, closing, requestClose } = useDialog(onClose,{dismissible});
-  return (
+  const node = (
     <div className={`overlay${closing?" closing":""}`} onClick={e=>{if(dismissible&&e.target===e.currentTarget)requestClose()}}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref} style={{maxWidth:maxW}}>
         {dismissible && showClose && (
@@ -31,6 +32,7 @@ const Modal = ({onClose,children,maxW=500,label="Dialog",dismissible=true,showCl
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(node, document.body) : node;
 };
 
 // ── Skeleton ──

@@ -75,9 +75,9 @@ class DepartmentListView(generics.ListAPIView):
 @permission_classes([permissions.AllowAny])
 def app_version_view(request):
     """GET /api/app-version/ — returns latest Android APK version & download link."""
-    rel = AppRelease.objects.filter(platform="android", is_active=True).first()
+    rel = AppRelease.objects.filter(platform__iexact="android", is_active=True).order_by("-updated_at").first()
     if rel is not None:
-        return Response({
+        resp = Response({
             "platform": rel.platform,
             "latest_version": rel.latest_version,
             "latest_build": rel.latest_build,
@@ -86,12 +86,15 @@ def app_version_view(request):
             "release_notes": rel.release_notes,
             "updated_at": rel.updated_at.isoformat(),
         })
-    return Response({
-        "platform": "android",
-        "latest_version": getattr(settings, "ANDROID_APP_VERSION", "2.0.0"),
-        "latest_build": int(getattr(settings, "ANDROID_APP_BUILD", 2)),
-        "min_supported_build": 1,
-        "apk_url": getattr(settings, "ANDROID_APK_URL", ""),
-        "release_notes": "Multi-university support (ATBU, FUHSA, SAZU) and performance upgrades.",
-        "updated_at": None,
-    })
+    else:
+        resp = Response({
+            "platform": "android",
+            "latest_version": getattr(settings, "ANDROID_APP_VERSION", "2.0.0"),
+            "latest_build": int(getattr(settings, "ANDROID_APP_BUILD", 2)),
+            "min_supported_build": 1,
+            "apk_url": getattr(settings, "ANDROID_APK_URL", ""),
+            "release_notes": "Multi-university support (ATBU, FUHSA, SAZU) and performance upgrades.",
+            "updated_at": None,
+        })
+    resp["Cache-Control"] = "no-cache, max-age=0"
+    return resp

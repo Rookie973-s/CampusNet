@@ -401,6 +401,43 @@ class MultiUniversityIsolationTests(TestCase):
         self.assertTrue(r_og_perm.json()["can_upload"])
         self.assertTrue(r_og_perm.json()["is_global_uploader"])
 
+        # OG Admin can create a course & upload a real PDF (stored in DatabasePrivateStorage, NO S3 500!)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from library.models import AcademicDepartment
+        fuhsa_fac = Department.objects.filter(university="fuhsa").first()
+        sub_dept, _ = AcademicDepartment.objects.get_or_create(faculty=fuhsa_fac, name="Anatomy")
+        r_course = self.client.post(
+            "/api/library/courses/",
+            {"code": "ANA 301", "title": "Gross Anatomy", "level": 300, "department": sub_dept.pk},
+            format="json",
+            HTTP_X_UNIVERSITY="fuhsa",
+        )
+        self.assertEqual(r_course.status_code, 201, r_course.content)
+        course_id = r_course.json()["id"]
+        minimal_pdf = (
+            b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+            b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+            b"3 0 obj<</Type/Page/MediaBox[0 0 200 200]/Parent 2 0 R>>endobj\n"
+            b"xref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n"
+            b"0000000054 00000 n \n0000000105 00000 n \n"
+            b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n170\n%%EOF\n"
+        )
+        r_pdf = self.client.post(
+            "/api/library/documents/",
+            {
+                "course": course_id,
+                "title": "ANA 301 Lecture 1",
+                "description": "Introductory anatomy notes",
+                "file": SimpleUploadedFile("ana301.pdf", minimal_pdf, content_type="application/pdf"),
+            },
+            format="multipart",
+            HTTP_X_UNIVERSITY="fuhsa",
+        )
+        self.assertEqual(r_pdf.status_code, 201, r_pdf.content)
+        doc_id = r_pdf.json()["id"]
+        r_dl = self.client.get(f"/api/library/documents/{doc_id}/file/", HTTP_X_UNIVERSITY="fuhsa")
+        self.assertEqual(r_dl.status_code, 200)
+
         # OG Admin can delete a post on FUHSA without being verified
         r_del = self.client.delete(f"/api/questions/{q_fuhsa.pk}/", HTTP_X_UNIVERSITY="fuhsa")
         self.assertEqual(r_del.status_code, 204)
