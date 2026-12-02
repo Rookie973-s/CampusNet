@@ -72,7 +72,7 @@ export default function TopNav({
           type="button"
           className="tn-uni-pill"
           onClick={() => onSwitchUniversity && onSwitchUniversity()}
-          title={user ? `${uni.name}` : `Switch university (currently ${uni.name})`}
+          title={user && !user.isOgAdmin ? `${uni.name}` : `Switch university (currently ${uni.name})`}
         >
           <Ic n="cap" s={12} c="#fff" />
           <span>{uni.shortName}</span>
@@ -97,7 +97,6 @@ export default function TopNav({
         )}
         {!user && (
           <div className="tn-auth tn-auth--mobile">
-            <button type="button" className="tn-btn tn-btn--ghost tn-mob-auth" onClick={onLogin}>{t("nav.signin")}</button>
             <button type="button" className="tn-btn tn-btn--join tn-mob-auth" onClick={onRegister}>Join Free</button>
           </div>
         )}

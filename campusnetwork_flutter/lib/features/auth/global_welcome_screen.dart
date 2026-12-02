@@ -116,7 +116,8 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
   Future<void> _selectUniversity(UniversityConfig uni) async {
     HapticFeedback.mediumImpact();
     final auth = ref.read(authProvider);
-    if (auth.isAuthenticated && auth.user!.university != uni.code) {
+    final isOg = auth.user?.isOgAdmin ?? false;
+    if (auth.isAuthenticated && !isOg && auth.user!.university != uni.code) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -129,9 +130,14 @@ class _GlobalWelcomeScreenState extends ConsumerState<GlobalWelcomeScreen>
     }
 
     await ref.read(universityProvider.notifier).select(uni.code, markChosen: true);
+    ref.invalidate(departmentsProvider);
     ref.invalidate(feedProvider);
     if (!mounted) return;
-    context.go('/landing');
+    if (auth.isAuthenticated && isOg) {
+      context.go('/feed');
+    } else {
+      context.go('/landing');
+    }
   }
 
   @override

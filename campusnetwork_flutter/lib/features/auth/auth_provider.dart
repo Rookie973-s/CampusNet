@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/university/university_provider.dart';
+
+const _notifChannel = MethodChannel('ng.edu.campusnetwork/notifications');
 
 class AuthState {
   const AuthState({
@@ -50,7 +55,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
       final res = await _api.dio.get('/auth/me/');
       final u = CNUser.fromJson(Map<String, dynamic>.from(res.data as Map));
-      await _onSyncUniversity(u.university);
+      if (!u.isOgAdmin) {
+        await _onSyncUniversity(u.university);
+      }
       state = AuthState(user: u, booting: false, guestEntered: true);
     } catch (_) {
       state = state.copyWith(booting: false, clearUser: true);
@@ -69,7 +76,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       refresh: data['refresh']?.toString(),
     );
     final u = CNUser.fromJson(Map<String, dynamic>.from(data['user'] as Map));
-    await _onSyncUniversity(u.university);
+    if (!u.isOgAdmin) {
+      await _onSyncUniversity(u.university);
+    }
     state = AuthState(user: u, booting: false, guestEntered: true);
   }
 
@@ -96,7 +105,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       refresh: data['refresh']?.toString(),
     );
     final u = CNUser.fromJson(Map<String, dynamic>.from(data['user'] as Map));
-    await _onSyncUniversity(u.university);
+    if (!u.isOgAdmin) {
+      await _onSyncUniversity(u.university);
+    }
     state = AuthState(user: u, booting: false, guestEntered: true);
   }
 
@@ -108,7 +119,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final res = await _api.dio.get('/auth/me/');
       final u = CNUser.fromJson(Map<String, dynamic>.from(res.data as Map));
-      await _onSyncUniversity(u.university);
+      if (!u.isOgAdmin) {
+        await _onSyncUniversity(u.university);
+      }
       state = state.copyWith(user: u);
     } catch (_) {}
   }
@@ -198,23 +211,60 @@ final departmentsProvider = StateNotifierProvider<DepartmentsNotifier, AsyncValu
 class NotificationsNotifier extends StateNotifier<List<NotificationItem>> {
   NotificationsNotifier(this._api, this._isAuth) : super(const []) {
     if (_isAuth) {
-      refresh();
-      _timer = Timer.periodic(const Duration(seconds: 10), (_) => refresh());
+      _requestSystemPermission();
+      refresh(initialLoad: true);
+      _timer = Timer.periodic(const Duration(seconds: 12), (_) => refresh());
     }
   }
 
   final ApiClient _api;
   final bool _isAuth;
   Timer? _timer;
+  int _lastPushedId = 0;
 
   int get unreadCount => state.where((n) => !n.read).length;
 
-  Future<void> refresh() async {
+  Future<void> _requestSystemPermission() async {
+    try {
+      if (Platform.isAndroid) {
+        final st = await Permission.notification.status;
+        if (!st.isGranted) {
+          await Permission.notification.request();
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pushToStatusBar(NotificationItem n) async {
+    try {
+      if (Platform.isAndroid) {
+        await _notifChannel.invokeMethod('showNotification', {
+          'id': n.id,
+          'title': 'CampusNetwork',
+          'body': n.text,
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> refresh({bool initialLoad = false}) async {
     if (!_isAuth) return;
     try {
       final res = await _api.dio.get('/notifications/');
       final raw = res.data is List ? res.data as List : (res.data['results'] as List? ?? []);
-      state = raw.whereType<Map>().map((e) => NotificationItem.fromJson(Map<String, dynamic>.from(e))).toList();
+      final parsed = raw.whereType<Map>().map((e) => NotificationItem.fromJson(Map<String, dynamic>.from(e))).toList();
+      if (parsed.isNotEmpty) {
+        final newestId = parsed.first.id;
+        if (initialLoad || _lastPushedId == 0) {
+          _lastPushedId = newestId;
+        } else if (newestId > _lastPushedId) {
+          for (final item in parsed.where((n) => n.id > _lastPushedId && !n.read).take(3)) {
+            _pushToStatusBar(item);
+          }
+          _lastPushedId = newestId;
+        }
+      }
+      state = parsed;
     } catch (_) {}
   }
 

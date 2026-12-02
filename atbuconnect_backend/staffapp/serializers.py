@@ -29,6 +29,25 @@ class StaffApplicationSerializer(serializers.ModelSerializer):
             "liveness_video": {"required": False},
         }
 
+    def to_internal_value(self, data):
+        from departments.models import Department
+        from library.models import AcademicDepartment
+        mutable = data.copy() if hasattr(data, "copy") else dict(data)
+        raw_dept = mutable.get("department")
+        if raw_dept not in (None, "", "null"):
+            try:
+                dept_pk = int(raw_dept)
+            except (TypeError, ValueError):
+                pass
+            else:
+                if not Department.objects.filter(pk=dept_pk).exists():
+                    acad = AcademicDepartment.objects.select_related("faculty").filter(pk=dept_pk).first()
+                    if acad is not None:
+                        if not mutable.get("academic_department_name"):
+                            mutable["academic_department_name"] = acad.name
+                        mutable["department"] = acad.faculty_id
+        return super().to_internal_value(mutable)
+
     def get_profile_picture_url(self, obj):
         if not obj.profile_picture:
             return None
@@ -51,21 +70,32 @@ class StaffApplicationSerializer(serializers.ModelSerializer):
         return value
 
     def validate_email(self, value):
+        from accounts.entitlements import is_og_admin
         from accounts.models import User
         value = value.strip()
         req = self.context.get("request")
+        # Exclusive OG platform owner can re-test SUG applications freely
+        if req and is_og_admin(req.user):
+            return value
         if req and req.user.is_authenticated and getattr(req.user, "is_verified_staff", False):
             raise serializers.ValidationError(
                 "You already have Verified SUG status. Cancel your current SUG status first if you wish to re-apply."
             )
         if User.objects.filter(email__iexact=value, is_verified_staff=True).exists():
             raise serializers.ValidationError(
-                "This account already has Verified SUG status. Cancel your current SUG status first if you wish to re-apply."
+                "This email already belongs to a Verified SUG representative."
             )
+        # Prevent reusing an email that already belongs to another user account
+        if req and req.user.is_authenticated:
+            if User.objects.filter(email__iexact=value).exclude(pk=req.user.pk).exists():
+                raise serializers.ValidationError(
+                    "This email is already registered to another CampusNetwork account."
+                )
         if StaffApplication.objects.filter(
-            email__iexact=value, status=StaffApplication.Status.PENDING
+            email__iexact=value,
+            status__in=[StaffApplication.Status.PENDING, StaffApplication.Status.APPROVED],
         ).exists():
-            raise serializers.ValidationError("An application with this email is already awaiting review.")
+            raise serializers.ValidationError("An SUG application with this email already exists.")
         return value
 
     def validate(self, attrs):

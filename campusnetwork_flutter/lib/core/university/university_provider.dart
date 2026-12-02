@@ -94,6 +94,15 @@ String normalizeUniversityCode(String? raw) {
 UniversityConfig universityByCode(String? raw) =>
     kUniversities[normalizeUniversityCode(raw)] ?? kUniversities['atbu']!;
 
+/// ATBU runs 100L–500L; FUHSA and SAZU currently run 100L–400L only.
+List<String> levelsForUniversity(String? raw) {
+  final code = normalizeUniversityCode(raw);
+  if (code == 'fuhsa' || code == 'sazu') {
+    return const ['100', '200', '300', '400'];
+  }
+  return const ['100', '200', '300', '400', '500'];
+}
+
 @immutable
 class UniversityState {
   const UniversityState({

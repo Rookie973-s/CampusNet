@@ -968,3 +968,103 @@
 .apk-prompt-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .apk-prompt-dl{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;background:var(--accent);white-space:nowrap;box-shadow:0 4px 12px -2px rgba(0,0,0,.35)}
 .apk-prompt-x{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--mut);background:var(--surfH)}
+
+/* ───────── Class Rep PDF Upload Notice Banner ───────── */
+.lib-rep-notice{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:12px 15px;margin-bottom:16px;border-radius:16px;
+  background:var(--uni-chip-bg, rgba(37,99,235,.10));
+  border:1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  font-size:13px;line-height:1.5;color:var(--txt);
+  box-shadow:var(--sh-1);
+}
+.lib-rep-notice svg{flex-shrink:0;margin-top:2px}
+.lib-rep-notice a{color:var(--accent);font-weight:800;text-decoration:underline;overflow-wrap:anywhere}
+
+/* ───────── X-Style Smooth Transitions & iPhone / iOS Safari Polish ───────── */
+@keyframes xPageEnter{
+  from{opacity:0;transform:translate3d(0,8px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+.x-page-enter{
+  animation:xPageEnter .2s cubic-bezier(.22,1,.36,1) both;
+  width:100%;max-width:100%;min-width:0;
+}
+
+html,body,#root{
+  max-width:100%;
+  overflow-x:clip;
+  -webkit-text-size-adjust:100%;
+  -webkit-tap-highlight-color:transparent;
+}
+.app-main{
+  width:100%;max-width:100%;min-width:0;overflow-x:clip;
+}
+button,a,[role="button"]{
+  touch-action:manipulation;
+}
+.btn,.pill,.chip,.tn-btn,.tn-ib,.tn-uni-pill{
+  transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .18s ease,background-color .18s ease,color .18s ease,opacity .15s ease;
+}
+.btn:active:not(:disabled),.pill:active,.tn-btn:active,.tn-ib:active,.tn-uni-pill:active{
+  transform:scale(.96);
+}
+
+/* Prevent any card, feed post, modal, or media from exceeding narrow iPhone viewports (320px-430px) */
+@media(max-width:768px){
+  .app-main,.feed-layout,.feed-main,.q-card,.card,.raised,.modal,.comm-page,.lib-page,.sug-wrap,.pf-wrap,.chat-shell{
+    max-width:100% !important;
+    min-width:0 !important;
+  }
+  .q-card,.card,.raised{
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+  .q-card img,.q-card video,.card img,.card video{
+    max-width:100%;
+  }
+  /* Prevent iOS Safari from auto-zooming on input/select/textarea focus */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,textarea,.inp{
+    font-size:16px !important;
+  }
+  /* iPhone safe-area insets for notch & bottom home indicator */
+  .tn--bar{
+    padding-top:max(0px, env(safe-area-inset-top));
+    padding-left:max(10px, env(safe-area-inset-left));
+    padding-right:max(10px, env(safe-area-inset-right));
+  }
+  .mob-nav{
+    padding-bottom:max(8px, env(safe-area-inset-bottom));
+    padding-left:max(8px, env(safe-area-inset-left));
+    padding-right:max(8px, env(safe-area-inset-right));
+  }
+  .apk-prompt{
+    bottom:calc(82px + env(safe-area-inset-bottom));
+    left:max(10px, env(safe-area-inset-left));
+    right:max(10px, env(safe-area-inset-right));
+  }
+  .site-footer{
+    padding-bottom:calc(92px + env(safe-area-inset-bottom));
+  }
+  .overlay{
+    padding:max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    -webkit-overflow-scrolling:touch;
+  }
+  .modal{
+    width:100% !important;
+    max-width:100% !important;
+    border-radius:20px;
+  }
+  .sug-2,.paper-grid,.lib-filters,.up-newcourse{
+    grid-template-columns:1fr !important;
+  }
+  .tn-brand-text{display:none}
+  .tn-uni-pill{padding:0 9px;height:32px;font-size:11.5px}
+  .tn-mob-auth{height:34px;padding:0 13px;font-size:12.5px}
+}
+
+/* Smooth horizontal momentum scroll on iOS */
+.mob-drawer,.chat-body,.chat-side-list,.cat-drop-inner,.paper-content{
+  -webkit-overflow-scrolling:touch;
+}

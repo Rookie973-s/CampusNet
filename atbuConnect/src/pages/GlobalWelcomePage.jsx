@@ -66,7 +66,7 @@ const SLIDES = [
  * - Upper orbital icon surface features cross-fading authentic Nigerian student campus photos
  * - Lower curved claymorphic sheet presents the intro copy & 3-university selector (ATBU, FUHSA, SAZU).
  */
-export default function GlobalWelcomePage({ startAtPicker = false }) {
+export default function GlobalWelcomePage({ user = null, startAtPicker = false }) {
   const navigate = useNavigate();
   const { selectUniversity, uniCode } = useUniversity();
   const [stage, setStage] = useState(startAtPicker ? "pick" : "intro");
@@ -87,7 +87,11 @@ export default function GlobalWelcomePage({ startAtPicker = false }) {
 
   const pickUniversity = (code) => {
     selectUniversity(code, { markChosen: true });
-    navigate("/welcome", { replace: true });
+    if (user?.isOgAdmin) {
+      navigate("/feed", { replace: true });
+    } else {
+      navigate("/welcome", { replace: true });
+    }
   };
 
   const cur = SLIDES[slide];

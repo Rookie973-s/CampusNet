@@ -17,7 +17,10 @@ class CourseSerializer(serializers.ModelSerializer):
         fields = ["id", "code", "title", "level", "faculty", "faculty_name", "department", "department_name"]
 
     def validate(self, attrs):
+        from accounts.entitlements import is_og_admin
         request = self.context["request"]
+        if is_og_admin(request.user):
+            return attrs
         rep = get_rep(request.user)
         dept, level = attrs.get("academic_department"), attrs.get("level")
         if not rep or dept.pk != rep.academic_department_id or level != rep.level:

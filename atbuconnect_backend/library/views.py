@@ -168,7 +168,7 @@ def catalog(request):
     """Levels -> faculties -> departments for the filter dropdowns (real rows only)."""
     if conf.REQUIRE_LOGIN_TO_BROWSE() and not getattr(request.user, "is_authenticated", False):
         return Response({"detail": "Authentication credentials were not provided."}, status=401)
-    from departments.tenancy import get_request_university
+    from departments.tenancy import get_levels_for_university, get_request_university
     from departments.views import ensure_university_catalog_seeded
     uni = get_request_university(request)
     if not Department.objects.filter(university=uni).exists():
@@ -178,8 +178,8 @@ def catalog(request):
         by_faculty.setdefault(d.faculty_id, []).append({"id": d.pk, "name": d.name})
     return Response({
         "university": uni,
-        "levels": conf.LEVELS(),
-        "faculties": [{"id": f.pk, "name": f.name, "departments": by_faculty.get(f.pk, [])}
+        "levels": get_levels_for_university(uni),
+        "faculties": [{"id": f.pk, "name": f.name, "color": f.color, "departments": by_faculty.get(f.pk, [])}
                       for f in Department.objects.filter(university=uni)],
     })
 
@@ -188,10 +188,13 @@ def catalog(request):
 @permission_classes([AllowAny])
 def my_permissions(request):
     """Guests get can_upload=false (not an error) so the UI can simply hide the button."""
+    from accounts.entitlements import is_og_admin
+    if is_og_admin(request.user):
+        return Response({"can_upload": True, "is_global_uploader": True, "scope": None})
     rep = get_rep(request.user)
     if not rep:
-        return Response({"can_upload": False, "scope": None})
-    return Response({"can_upload": True, "scope": {
+        return Response({"can_upload": False, "is_global_uploader": False, "scope": None})
+    return Response({"can_upload": True, "is_global_uploader": False, "scope": {
         "level": rep.level,
         "faculty": rep.academic_department.faculty_id,
         "faculty_name": rep.academic_department.faculty.name,

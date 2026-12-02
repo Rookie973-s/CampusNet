@@ -6,18 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/university/university_provider.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/landing_screen.dart';
-
-const _kDefaultLevels = ['', '100', '200', '300', '400', '500'];
 
 /// Academic PDF Library:
 /// - Layered translucent stacked preview folder cards (LIBRARY ref)
@@ -35,12 +35,13 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<Map<String, dynamic>> _faculties = [];
   List<Map<String, dynamic>> _departments = [];
-  List<String> _levels = _kDefaultLevels;
+  List<String> _levels = const ['', '100', '200', '300', '400'];
   List<Map<String, dynamic>> _folders = [];
   List<Map<String, dynamic>> _docs = [];
   List<ServedAd> _ads = [];
 
   bool _canUpload = false;
+  bool _isGlobalUploader = false;
   Map<String, dynamic>? _repScope;
 
   String _faculty = '';
@@ -65,6 +66,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       return;
     }
     final api = ref.read(apiClientProvider);
+    final uniCode = ref.read(universityProvider).code;
+    final allowedLevels = levelsForUniversity(uniCode);
+    _levels = ['', ...allowedLevels];
     try {
       final res = await Future.wait([
         api.dio.get('/library/catalog/'),
@@ -92,10 +96,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      // Only 5 levels (100..500) — never show 600 level
+      // Only levels valid for this university (100..400 for FUHSA/SAZU, 100..500 for ATBU)
       final rawLevels = (cat['levels'] as List? ?? [])
           .map((e) => e.toString())
-          .where((lv) => lv != '600')
+          .where((lv) => allowedLevels.contains(lv))
           .toList();
 
       _faculties = rawFacs;
@@ -107,7 +111,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       _ads = adRaw.whereType<Map>().map((e) => ServedAd.fromJson(Map<String, dynamic>.from(e))).toList();
 
       final perm = res[2].data is Map ? Map<String, dynamic>.from(res[2].data as Map) : {};
-      _canUpload = perm['can_upload'] == true;
+      _canUpload = perm['can_upload'] == true || (user.isOgAdmin);
+      _isGlobalUploader = perm['is_global_uploader'] == true || (user.isOgAdmin);
       _repScope = perm['scope'] is Map ? Map<String, dynamic>.from(perm['scope'] as Map) : null;
     } catch (_) {}
     await _loadFolders();
@@ -245,14 +250,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   void _openUploadModal({int? preselectedCourseId}) {
-    if (!_canUpload || _repScope == null) return;
+    if (!_canUpload || (_repScope == null && !_isGlobalUploader)) return;
     showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _UploadPdfSheet(
-        scope: _repScope!,
+        scope: _repScope,
+        isGlobalUploader: _isGlobalUploader,
+        faculties: _faculties,
+        departments: _departments,
+        levels: _levels.where((l) => l.isNotEmpty).toList(),
         preselectedCourseId: preselectedCourseId,
       ),
     ).then((uploaded) {
@@ -264,6 +273,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         }
       }
     });
+  }
+
+  Future<void> _emailClassRepSupport() async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: 'campusnetworkcenet@gmail.com',
+      query: 'subject=Class%20Rep%20PDF%20Upload%20Access&body=Hello%20CampusNetwork%20Team%2C%0A%0AI%20am%20a%20Class%20Representative%20requesting%20PDF%20upload%20access.%20Attached%20is%20my%20proof%20of%20office.',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   String _formatDate(String? iso) {
@@ -278,6 +296,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Widget build(BuildContext context) {
     final cn = context.cn;
     final user = ref.watch(authProvider.select((s) => s.user));
+    ref.listen<String>(universityProvider.select((s) => s.code), (prev, next) {
+      if (prev != null && prev != next) {
+        setState(() {
+          _faculty = '';
+          _department = '';
+          _level = '';
+          _activeCourse = null;
+          _docs = [];
+        });
+        _init();
+      }
+    });
 
     if (user == null) {
       return Center(
@@ -373,7 +403,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 child: FacultyDropdown(
                   options: [
                     const DropdownOption(label: 'All Faculties', value: ''),
-                    ..._faculties.map((f) => DropdownOption(label: f['name'].toString(), value: f['id'].toString())),
+                    ..._faculties.map((f) => DropdownOption(
+                          label: f['name'].toString(),
+                          value: f['id'].toString(),
+                          colorHex: f['color']?.toString(),
+                        )),
                   ],
                   value: _faculty,
                   placeholder: 'All Faculties',
@@ -445,6 +479,51 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ),
                 );
               },
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Class Representative Upload Access Notice (direct mailto redirect)
+          LiquidTap(
+            onTap: _emailClassRepSupport,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              decoration: BoxDecoration(
+                color: cn.accentSoft,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: cn.accent.withValues(alpha: 0.28)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.mail_outline_rounded, size: 18, color: cn.accent),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: TextStyle(fontSize: 12.2, height: 1.4, color: cn.textPrimary),
+                        children: [
+                          const TextSpan(
+                            text: 'Are you a Class Representative? ',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const TextSpan(text: 'Send a message with proof of your role to '),
+                          TextSpan(
+                            text: 'campusnetworkcenet@gmail.com',
+                            style: TextStyle(
+                              color: cn.accent,
+                              fontWeight: FontWeight.w800,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                          const TextSpan(text: ' to get PDF upload access.'),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.open_in_new_rounded, size: 15, color: cn.accent),
+                ],
+              ),
             ),
           ),
           if (_ads.isNotEmpty) ...[
@@ -591,8 +670,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final desc = (doc['description'] ?? '').toString().trim();
     final warnings = (doc['security_warnings'] as List? ?? []).map((e) => e.toString()).where((s) => s.isNotEmpty).toList();
     final flagged = doc['is_flagged'] == true || warnings.isNotEmpty;
-    // Delete button ONLY shows for authorized class reps/admins (can_manage == true)
-    final canDelete = doc['can_manage'] == true && _canUpload;
+    // Delete button ONLY shows for authorized class reps/admins (can_manage == true) or OG admin
+    final canDelete = (doc['can_manage'] == true && _canUpload) ||
+        (ref.read(authProvider).user?.isOgAdmin == true);
 
     final chips = [
       if ((doc['course_code'] ?? '').toString().isNotEmpty) doc['course_code'].toString(),
@@ -808,8 +888,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 /// - Course dropdown + inline "+ Add a course"
 /// - Title + Optional Description + Cancel / Upload PDF buttons
 class _UploadPdfSheet extends ConsumerStatefulWidget {
-  const _UploadPdfSheet({required this.scope, this.preselectedCourseId});
-  final Map<String, dynamic> scope;
+  const _UploadPdfSheet({
+    this.scope,
+    this.isGlobalUploader = false,
+    this.faculties = const [],
+    this.departments = const [],
+    this.levels = const ['100', '200', '300', '400'],
+    this.preselectedCourseId,
+  });
+  final Map<String, dynamic>? scope;
+  final bool isGlobalUploader;
+  final List<Map<String, dynamic>> faculties;
+  final List<Map<String, dynamic>> departments;
+  final List<String> levels;
   final int? preselectedCourseId;
 
   @override
@@ -821,6 +912,11 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
   String _selectedCourseId = '';
   final List<PlatformFile> _pickedFiles = [];
 
+  // Dynamic scope selectors for OG Admin / global uploaders
+  String _pickedFacultyId = '';
+  String _pickedDeptId = '';
+  String _pickedLevel = '100';
+
   final _titleCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   bool _showAddCourse = false;
@@ -831,13 +927,48 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
   bool _busy = false;
   String? _error;
 
+  bool get _useGlobalPickers => widget.isGlobalUploader || widget.scope == null;
+
+  String get _activeDeptId {
+    if (!_useGlobalPickers && widget.scope != null) {
+      return (widget.scope!['department'] ?? '').toString();
+    }
+    return _pickedDeptId;
+  }
+
+  String get _activeLevel {
+    if (!_useGlobalPickers && widget.scope != null) {
+      return (widget.scope!['level'] ?? '100').toString();
+    }
+    return _pickedLevel;
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.preselectedCourseId != null) {
       _selectedCourseId = widget.preselectedCourseId.toString();
     }
+    if (_useGlobalPickers) {
+      if (widget.faculties.isNotEmpty) {
+        _pickedFacultyId = widget.faculties.first['id'].toString();
+      }
+      final firstDepts = _visibleDeptsForFaculty(_pickedFacultyId);
+      if (firstDepts.isNotEmpty) {
+        _pickedDeptId = firstDepts.first['id'].toString();
+      } else if (widget.departments.isNotEmpty) {
+        _pickedDeptId = widget.departments.first['id'].toString();
+      }
+      _pickedLevel = widget.levels.isNotEmpty ? widget.levels.first : '100';
+    }
     _loadCourses();
+  }
+
+  List<Map<String, dynamic>> _visibleDeptsForFaculty(String facId) {
+    if (facId.isEmpty) return widget.departments;
+    return widget.departments
+        .where((d) => d['faculty']?.toString() == facId || d['faculty_id']?.toString() == facId)
+        .toList();
   }
 
   @override
@@ -852,19 +983,22 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
   Future<void> _loadCourses() async {
     setState(() => _loadingCourses = true);
     try {
+      final params = <String, dynamic>{};
+      if (_activeLevel.isNotEmpty) params['level'] = _activeLevel;
+      if (_activeDeptId.isNotEmpty) params['department'] = _activeDeptId;
       final res = await ref.read(apiClientProvider).dio.get(
         '/library/courses/',
-        queryParameters: {
-          'level': widget.scope['level'],
-          'department': widget.scope['department'],
-        },
+        queryParameters: params,
       );
       final raw = res.data is List ? res.data as List : (res.data['results'] as List? ?? []);
       if (mounted) {
         setState(() {
           _courses = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-          if (_selectedCourseId.isEmpty && _courses.isNotEmpty) {
-            _selectedCourseId = _courses.first['id'].toString();
+          if (_courses.isNotEmpty) {
+            final stillValid = _courses.any((c) => c['id'].toString() == _selectedCourseId);
+            if (!stillValid) _selectedCourseId = _courses.first['id'].toString();
+          } else if (widget.preselectedCourseId == null) {
+            _selectedCourseId = '';
           }
         });
       }
@@ -899,6 +1033,10 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
       setState(() => _error = 'Enter both Course Code (e.g. CS311) and Course Title.');
       return;
     }
+    if (_activeDeptId.isEmpty) {
+      setState(() => _error = 'Select a department first.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -907,8 +1045,8 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
       final res = await ref.read(apiClientProvider).dio.post('/library/courses/', data: {
         'code': code,
         'title': title,
-        'level': widget.scope['level'],
-        'department': widget.scope['department'],
+        'level': int.tryParse(_activeLevel) ?? 100,
+        'department': int.tryParse(_activeDeptId) ?? _activeDeptId,
       });
       final created = Map<String, dynamic>.from(res.data as Map);
       setState(() {
@@ -980,9 +1118,10 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
   Widget build(BuildContext context) {
     final cn = context.cn;
     final isDark = context.isDark;
-    final level = widget.scope['level'];
-    final fac = (widget.scope['faculty_name'] ?? '').toString();
-    final dept = (widget.scope['department_name'] ?? '').toString();
+    final level = widget.scope?['level'];
+    final fac = (widget.scope?['faculty_name'] ?? '').toString();
+    final dept = (widget.scope?['department_name'] ?? '').toString();
+    final scopedDepts = _visibleDeptsForFaculty(_pickedFacultyId);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -1020,27 +1159,106 @@ class _UploadPdfSheetState extends ConsumerState<_UploadPdfSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Locked Class Rep scope pills (500 Level · Sciences · Mathematics)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final pill in [
-                    if (level != null) '$level Level',
-                    if (fac.isNotEmpty) fac,
-                    if (dept.isNotEmpty) dept,
-                  ])
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isDark ? cn.surfaceHigh : Colors.white,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))],
-                      ),
-                      child: Text(pill, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: cn.textPrimary)),
-                    ),
+              if (_useGlobalPickers) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: cn.accentSoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'OG Admin · Unrestricted Multi-Campus Upload',
+                    style: TextStyle(color: cn.accent, fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                ),
+                if (widget.faculties.isNotEmpty) ...[
+                  FacultyDropdown(
+                    options: widget.faculties
+                        .map((f) => DropdownOption(
+                              label: f['name'].toString(),
+                              value: f['id'].toString(),
+                              colorHex: f['color']?.toString(),
+                            ))
+                        .toList(),
+                    value: _pickedFacultyId,
+                    placeholder: 'Select Faculty',
+                    onChanged: (v) {
+                      final nextDepts = _visibleDeptsForFaculty(v);
+                      setState(() {
+                        _pickedFacultyId = v;
+                        _pickedDeptId = nextDepts.isNotEmpty ? nextDepts.first['id'].toString() : '';
+                        _selectedCourseId = '';
+                      });
+                      _loadCourses();
+                    },
+                  ),
+                  const SizedBox(height: 8),
                 ],
-              ),
+                Row(
+                  children: [
+                    if (scopedDepts.isNotEmpty)
+                      Expanded(
+                        flex: 3,
+                        child: FacultyDropdown(
+                          options: scopedDepts
+                              .map((d) => DropdownOption(label: d['name'].toString(), value: d['id'].toString()))
+                              .toList(),
+                          value: _pickedDeptId,
+                          placeholder: 'Department',
+                          icon: Icons.apartment_rounded,
+                          onChanged: (v) {
+                            setState(() {
+                              _pickedDeptId = v;
+                              _selectedCourseId = '';
+                            });
+                            _loadCourses();
+                          },
+                        ),
+                      ),
+                    if (scopedDepts.isNotEmpty) const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: FacultyDropdown(
+                        options: widget.levels
+                            .map((lv) => DropdownOption(label: '$lv Level', value: lv))
+                            .toList(),
+                        value: _pickedLevel,
+                        placeholder: 'Level',
+                        icon: Icons.stairs_rounded,
+                        onChanged: (v) {
+                          setState(() {
+                            _pickedLevel = v;
+                            _selectedCourseId = '';
+                          });
+                          _loadCourses();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ] else
+                // Locked Class Rep scope pills (e.g. 400 Level · Sciences · Mathematics)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final pill in [
+                      if (level != null) '$level Level',
+                      if (fac.isNotEmpty) fac,
+                      if (dept.isNotEmpty) dept,
+                    ])
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isDark ? cn.surfaceHigh : Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))],
+                        ),
+                        child: Text(pill, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: cn.textPrimary)),
+                      ),
+                  ],
+                ),
               const SizedBox(height: 16),
 
               if (_error != null)

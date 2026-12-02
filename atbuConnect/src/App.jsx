@@ -104,7 +104,7 @@ export default function App() {
     fetchMe()
       .then((u) => {
         setUser(u);
-        if (u?.university) selectUniversity(u.university, { markChosen: true });
+        if (u?.university && !u?.isOgAdmin) selectUniversity(u.university, { markChosen: true });
         refreshNotifs();
         syncLanguage(u);
       })
@@ -135,7 +135,7 @@ export default function App() {
   }, [location.pathname, chosen, navigate]);
 
   const handleSwitchUniversity = () => {
-    if (user) {
+    if (user && !user.isOgAdmin) {
       toast(`Signed in as a ${uni.shortName} member. Sign out first to switch to another university.`, "info");
       return;
     }
@@ -195,10 +195,11 @@ export default function App() {
 
       <main className={`app-main${isHome ? " app-main--home" : ""}`} id="main" style={{ flex: 1, ...(chromeless || isHome ? { paddingTop: 0 } : {}) }}>
         <Suspense fallback={<div style={{ textAlign: "center", padding: "64px 20px", color: "var(--mut)" }}>Loading…</div>}>
+        <div key={location.pathname} className="x-page-enter">
         <Routes>
           <Route path="/" element={<HomePage nav={nav("hero")} onNav={handleNav} />} />
-          <Route path="/intro" element={<GlobalWelcomePage onLogin={openLogin} />} />
-          <Route path="/choose-university" element={<GlobalWelcomePage onLogin={openLogin} startAtPicker />} />
+          <Route path="/intro" element={<GlobalWelcomePage user={user} onLogin={openLogin} />} />
+          <Route path="/choose-university" element={<GlobalWelcomePage user={user} onLogin={openLogin} startAtPicker />} />
           <Route path="/welcome" element={<LandingPage onLogin={openLogin} onRegister={openRegister} />} />
           <Route path="/feed" element={
             viewQ
@@ -227,6 +228,7 @@ export default function App() {
             </div>
           } />
         </Routes>
+        </div>
         </Suspense>
       </main>
 
@@ -258,7 +260,7 @@ export default function App() {
           onClose={() => { setAuthOpen(false); setResetToken(""); }}
           onSuccess={(u) => {
             markSeen();
-            if (u?.university) selectUniversity(u.university, { markChosen: true });
+            if (u?.university && !u?.isOgAdmin) selectUniversity(u.university, { markChosen: true });
             setUser(u);
             setAuthOpen(false);
             setResetToken("");

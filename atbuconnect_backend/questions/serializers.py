@@ -133,6 +133,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
 
     user = UserPublicSerializer(source="author", read_only=True)
     dept = serializers.CharField(source="department.name", read_only=True, default=None)
+    dept_color = serializers.CharField(source="department.color", read_only=True, default=None)
     tags = TagField(many=True, slug_field="name", queryset=Tag.objects.all())
     time = serializers.SerializerMethodField()
     votes = serializers.IntegerField(read_only=True)
@@ -154,7 +155,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Question
         fields = [
-            "id", "public_id", "user", "dept", "title", "body", "body_html", "tags", "time",
+            "id", "public_id", "user", "dept", "dept_color", "title", "body", "body_html", "tags", "time",
             "votes", "likes", "ans", "views", "answered",
             "voted", "liked", "saved", "media", "promoted",
             "can_delete", "can_edit", "delete_deadline",

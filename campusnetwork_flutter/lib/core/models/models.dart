@@ -22,6 +22,7 @@ class CNUser {
     this.answersCount = 0,
     this.title = '',
     this.university = 'atbu',
+    this.isOgAdmin = false,
   });
 
   final int id;
@@ -44,6 +45,7 @@ class CNUser {
   final int answersCount;
   final String title;
   final String university;
+  final bool isOgAdmin;
 
   factory CNUser.fromJson(Map<String, dynamic> j) {
     final fn = (j['first_name'] ?? '').toString();
@@ -71,6 +73,8 @@ class CNUser {
       answersCount: (j['answers_count'] ?? j['answers'] as num?)?.toInt() ?? 0,
       title: (j['title'] ?? '').toString(),
       university: (j['university'] ?? 'atbu').toString().trim().toLowerCase(),
+      isOgAdmin: j['is_og_admin'] == true ||
+          (j['email'] ?? '').toString().trim().toLowerCase() == 'rookiepondeck@gmail.com',
     );
   }
 }
@@ -152,6 +156,7 @@ class QuestionItem {
     this.authorStaff = false,
     this.authorVerified = false,
     required this.dept,
+    this.deptColor,
     required this.time,
     required this.title,
     required this.body,
@@ -189,6 +194,7 @@ class QuestionItem {
   final bool authorStaff;
   final bool authorVerified;
   final String dept;
+  final String? deptColor;
   final String time;
   final String title;
   final String body;
@@ -239,6 +245,7 @@ class QuestionItem {
         authorStaff: authorStaff,
         authorVerified: authorVerified,
         dept: dept,
+        deptColor: deptColor,
         time: time,
         title: title,
         body: body,
@@ -279,6 +286,7 @@ class QuestionItem {
       authorStaff: u['staff'] == true,
       authorVerified: u['is_verified_student'] == true,
       dept: (j['dept'] ?? u['dept'] ?? 'General').toString(),
+      deptColor: j['dept_color']?.toString(),
       time: (j['time'] ?? '').toString(),
       title: (j['title'] ?? '').toString(),
       body: (j['body'] ?? '').toString(),

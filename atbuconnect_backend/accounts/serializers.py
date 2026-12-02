@@ -126,6 +126,7 @@ class MeSerializer(serializers.ModelSerializer):
     followers = serializers.SerializerMethodField()
     following = serializers.SerializerMethodField()
     has_usable_password = serializers.SerializerMethodField()
+    is_og_admin = serializers.SerializerMethodField()
     entitlements = serializers.SerializerMethodField()
     can_change_username = serializers.SerializerMethodField()
     next_username_change_at = serializers.SerializerMethodField()
@@ -136,7 +137,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "name",
-            "av", "bg", "avatar_url", "role", "university", "phone", "phone_number", "bio", "dept",
+            "av", "bg", "avatar_url", "role", "university", "is_og_admin", "phone", "phone_number", "bio", "dept",
             "matric_number", "level", "staff_id", "title", "is_verified_staff",
             "is_verified_student", "email_verified", "hide_ads", "has_usable_password",
             "username_changed_at", "can_change_username", "next_username_change_at",
@@ -159,6 +160,10 @@ class MeSerializer(serializers.ModelSerializer):
 
     def get_has_usable_password(self, obj):
         return obj.has_usable_password()
+
+    def get_is_og_admin(self, obj):
+        from .entitlements import is_og_admin
+        return is_og_admin(obj)
 
     def get_entitlements(self, obj):
         return get_entitlements(obj)
@@ -383,6 +388,38 @@ class StudentVerificationApplicationSerializer(serializers.ModelSerializer):
             "liveness_video": {"write_only": True, "required": False},
             "matric_number": {"required": False, "allow_blank": True},
         }
+
+    def to_internal_value(self, data):
+        """Accept either a Faculty (departments.Department) PK OR a sub-department
+        (library.AcademicDepartment) PK in `department` without raising Invalid pk errors."""
+        from departments.models import Department
+        from library.models import AcademicDepartment
+
+        mutable = data.copy() if hasattr(data, "copy") else dict(data)
+        raw_dept = mutable.get("department")
+        raw_fac = mutable.get("faculty")
+
+        if raw_dept not in (None, "", "null"):
+            try:
+                dept_pk = int(raw_dept)
+            except (TypeError, ValueError):
+                # String name passed directly in `department`
+                if not mutable.get("department_name"):
+                    mutable["department_name"] = str(raw_dept).strip()[:120]
+                mutable["department"] = raw_fac if raw_fac not in (None, "", "null") else None
+            else:
+                if not Department.objects.filter(pk=dept_pk).exists():
+                    # Frontend passed a library.AcademicDepartment PK (e.g. "89")
+                    acad = AcademicDepartment.objects.select_related("faculty").filter(pk=dept_pk).first()
+                    if acad is not None:
+                        if not mutable.get("department_name"):
+                            mutable["department_name"] = acad.name
+                        if not raw_fac:
+                            mutable["faculty"] = acad.faculty_id
+                        mutable["department"] = acad.faculty_id
+                    else:
+                        mutable["department"] = raw_fac if raw_fac not in (None, "", "null") else None
+        return super().to_internal_value(mutable)
 
     def get_has_document(self, obj):
         return bool(obj.supporting_document)

@@ -12,6 +12,7 @@ import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/university/university_provider.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/rich_mention_text.dart';
 import '../../core/widgets/skeleton_widgets.dart';
@@ -268,7 +269,10 @@ class FeedNotifier extends StateNotifier<FeedState> {
 }
 
 final feedProvider = StateNotifierProvider<FeedNotifier, FeedState>(
-  (ref) => FeedNotifier(ref.watch(apiClientProvider)),
+  (ref) {
+    ref.watch(universityProvider.select((s) => s.code));
+    return FeedNotifier(ref.watch(apiClientProvider));
+  },
 );
 
 /// X-Style Feed Screen (FEEDS reference):
@@ -302,7 +306,10 @@ class FeedScreen extends ConsumerWidget {
           color: c.accent,
           backgroundColor: c.surface,
           edgeOffset: 68,
-          onRefresh: () => ref.read(feedProvider.notifier).load(),
+          onRefresh: () => Future.wait([
+            ref.read(departmentsProvider.notifier).load(force: true),
+            ref.read(feedProvider.notifier).load(),
+          ]),
           child: ListView.builder(
             padding: const EdgeInsets.only(top: 68, bottom: 120),
             itemCount: feed.loading ? 1 : (feed.items.isEmpty ? 2 : feed.items.length + 1),
@@ -536,10 +543,15 @@ class PostTile extends ConsumerWidget {
         deptClean.toLowerCase() != 'all faculties';
     Color? facultyTint;
     if (hasSpecificFaculty) {
+      final serverHex = (q.deptColor ?? '').trim();
       final matched = depts.where((d) => d.name.toLowerCase() == deptClean.toLowerCase()).firstOrNull;
-      facultyTint = matched != null
-          ? hexToColor(matched.color, fallback: const Color(0xFF2563EB))
-          : _fallbackFacultyColor(deptClean);
+      if (serverHex.isNotEmpty) {
+        facultyTint = hexToColor(serverHex, fallback: const Color(0xFF2563EB));
+      } else if (matched != null && matched.color.trim().isNotEmpty) {
+        facultyTint = hexToColor(matched.color, fallback: const Color(0xFF2563EB));
+      } else {
+        facultyTint = _fallbackFacultyColor(deptClean);
+      }
     }
 
     return Container(
@@ -889,11 +901,12 @@ class PostTile extends ConsumerWidget {
   void _openThreeDotMenu(BuildContext context, WidgetRef ref) {
     final c = context.cn;
     final currentUser = ref.read(authProvider).user;
-    // STRICT: ONLY the post's own author (if verified student or verified SUG) can edit their own post!
-    final canEdit = isAuthor &&
-        (q.canEdit ||
-            (currentUser?.isVerifiedStudent ?? false) ||
-            (currentUser?.isVerifiedStaff ?? false));
+    // STRICT: ONLY the post's own author (if verified student or verified SUG) or OG admin can edit
+    final canEdit = (currentUser?.isOgAdmin ?? false) ||
+        (isAuthor &&
+            (q.canEdit ||
+                (currentUser?.isVerifiedStudent ?? false) ||
+                (currentUser?.isVerifiedStaff ?? false)));
 
     AppBottomSheet.show(
       context,
@@ -953,7 +966,7 @@ class PostTile extends ConsumerWidget {
                   }
                 },
               ),
-              if (q.canDelete)
+              if (q.canDelete || (currentUser?.isOgAdmin ?? false))
                 ListTile(
                   leading: Icon(Icons.delete_outline_rounded, color: c.danger),
                   title: Text('Delete Post', style: TextStyle(color: c.danger, fontWeight: FontWeight.w800)),

@@ -97,13 +97,22 @@ def normalize_university(raw, default: str = DEFAULT_UNIVERSITY) -> str:
     return val if val in VALID_UNIVERSITIES else default
 
 
+def get_levels_for_university(uni_code: str) -> list[int]:
+    """ATBU has 100L–500L; FUHSA and SAZU currently run 100L–400L."""
+    clean = normalize_university(uni_code)
+    if clean in ("fuhsa", "sazu"):
+        return [100, 200, 300, 400]
+    return [100, 200, 300, 400, 500]
+
+
 def get_request_university(request, *, allow_header_for_auth: bool = False) -> str:
     """Resolve the active university for a DRF/Django request with strict tenant security.
 
     - Authenticated non-superuser accounts are ALWAYS locked to `request.user.university`
       so users from one university cannot tamper with headers/query params to read or modify
       another university's data.
-    - Superusers may optionally pass `?university=` or `X-University` to inspect any campus.
+    - Superusers and the exclusive OG platform owner (`rookiepondeck@gmail.com`) may switch
+      freely between ATBU, FUHSA, and SAZU via `?university=` or `X-University`.
     - Unauthenticated guests select their campus via `?university=` or `X-University` header
       (defaulting to `"atbu"` for 100% backward compatibility).
     """
@@ -119,7 +128,8 @@ def get_request_university(request, *, allow_header_for_auth: bool = False) -> s
     requested = normalize_university(query_uni or header_uni, default="")
     user = getattr(request, "user", None) if request is not None else None
     if user is not None and getattr(user, "is_authenticated", False):
-        if (getattr(user, "is_superuser", False) or allow_header_for_auth) and requested:
+        is_og = (getattr(user, "email", "") or "").strip().lower() == "rookiepondeck@gmail.com"
+        if (getattr(user, "is_superuser", False) or is_og or allow_header_for_auth) and requested:
             return requested
         return normalize_university(getattr(user, "university", DEFAULT_UNIVERSITY))
     return requested or DEFAULT_UNIVERSITY

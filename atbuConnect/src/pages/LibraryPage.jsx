@@ -12,6 +12,7 @@ import {
   fetchDocumentBlob, formatBytes,
 } from '../api/library';
 import { useI18n } from '../i18n';
+import { useUniversity } from '../university';
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 const isAuthErr = (e) => e.status === 401 || e.status === 403;
@@ -23,6 +24,7 @@ const isAuthErr = (e) => e.status === 401 || e.status === 403;
  */
 function LibraryPage({ user, onLogin, toast }) {
   const { t } = useI18n();
+  const { uniCode } = useUniversity();
   const [params, setParams] = useSearchParams();
   const level = params.get("level") || "";
   const faculty = params.get("faculty") || "";
@@ -65,8 +67,8 @@ function LibraryPage({ user, onLogin, toast }) {
     setCatalogState("loading");
     getCatalog().then((c) => { setCatalog({ levels: c.levels || [], faculties: c.faculties || [] }); setCatalogState("ok"); })
       .catch(() => setCatalogState("error"));
-  }, [user]);
-  useEffect(() => { if (user) getMyPermissions().then(setPerm); else setPerm({ can_upload: false, scope: null }); }, [user]);
+  }, [user, uniCode]);
+  useEffect(() => { if (user) getMyPermissions().then(setPerm); else setPerm({ can_upload: false, is_global_uploader: false, scope: null }); }, [user, uniCode]);
 
   useEffect(() => { setQ(urlQ); }, [urlQ]);
   useEffect(() => {
@@ -98,7 +100,7 @@ function LibraryPage({ user, onLogin, toast }) {
       .finally(() => { if (id === reqId.current) setLoadingMore(false); });
   }, [level, faculty, department, urlQ, courseId]);
 
-  useEffect(() => { if (user) load(1); }, [load, user]);
+  useEffect(() => { if (user) load(1); }, [load, user, uniCode]);
 
   useEffect(() => {
     if (!user || !courseId) { setCourse(null); return; }
@@ -161,9 +163,23 @@ function LibraryPage({ user, onLogin, toast }) {
           <h1>{t("library.title")}</h1>
           <p>{t("library.sub")}</p>
         </div>
-        {perm.can_upload && (
+        {(perm.can_upload || user?.isOgAdmin) && (
           <button type="button" className="btn btn-navy" onClick={() => setUploadOpen(true)}><Ic n="upload" s={15} />{t("library.upload")}</button>
         )}
+      </div>
+
+      {/* Class Representative PDF Upload Notice */}
+      <div className="lib-rep-notice" role="note">
+        <Ic n="mail" s={16} c="var(--accent)" />
+        <span>
+          <strong>Are you a Class Representative?</strong> Send a message with proof of your role to{" "}
+          <a
+            href="mailto:campusnetworkcenet@gmail.com?subject=Class%20Rep%20PDF%20Upload%20Access&body=Hello%20CampusNetwork%20Team%2C%0A%0AI%20am%20a%20Class%20Representative%20requesting%20PDF%20upload%20access.%20Attached%20is%20my%20proof%20of%20office."
+          >
+            campusnetworkcenet@gmail.com
+          </a>{" "}
+          to get PDF upload access for your class.
+        </span>
       </div>
 
       <section className="raised lib-filterbox" aria-label={t("library.filters")}>
@@ -301,8 +317,16 @@ function LibraryPage({ user, onLogin, toast }) {
         </div>
       )}
 
-      {uploadOpen && perm.scope && (
-        <UploadPanel scope={perm.scope} defaultCourse={courseId} onClose={() => setUploadOpen(false)} onUploaded={() => load(1)} toast={toast} />
+      {uploadOpen && (perm.scope || perm.is_global_uploader || user?.isOgAdmin) && (
+        <UploadPanel
+          scope={perm.scope}
+          isGlobalUploader={!!(perm.is_global_uploader || user?.isOgAdmin)}
+          catalog={catalog}
+          defaultCourse={courseId}
+          onClose={() => setUploadOpen(false)}
+          onUploaded={() => load(1)}
+          toast={toast}
+        />
       )}
       {viewing && <PdfViewer doc={viewing} onClose={() => setViewing(null)} onNeedLogin={() => onLogin(t("guest.actions.open"))} toast={toast} />}
     </div>

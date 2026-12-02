@@ -15,10 +15,61 @@ import '../network/api_client.dart';
 import '../theme/app_theme.dart';
 import '../theme/clay_system.dart';
 
-/// Parse `#RRGGBB` hex string into a Flutter [Color] safely.
+const Map<String, Color> _kNamedCssColors = {
+  'red': Color(0xFFEF4444),
+  'blue': Color(0xFF3B82F6),
+  'green': Color(0xFF22C55E),
+  'yellow': Color(0xFFEAB308),
+  'orange': Color(0xFFF97316),
+  'purple': Color(0xFFA855F7),
+  'violet': Color(0xFF8B5CF6),
+  'pink': Color(0xFFEC4899),
+  'rose': Color(0xFFF43F5E),
+  'brown': Color(0xFF92400E),
+  'teal': Color(0xFF14B8A6),
+  'cyan': Color(0xFF06B6D4),
+  'aqua': Color(0xFF06B6D4),
+  'indigo': Color(0xFF6366F1),
+  'magenta': Color(0xFFD946EF),
+  'maroon': Color(0xFF800000),
+  'oxblood': Color(0xFF4A0E17),
+  'wine': Color(0xFF722F37),
+  'navy': Color(0xFF1E3A8A),
+  'olive': Color(0xFF65A30D),
+  'lime': Color(0xFF84CC16),
+  'gold': Color(0xFFD97706),
+  'amber': Color(0xFFF59E0B),
+  'emerald': Color(0xFF10B981),
+  'forest': Color(0xFF235347),
+  'mint': Color(0xFF34D399),
+  'sky': Color(0xFF0EA5E9),
+  'coral': Color(0xFFFF7F50),
+  'crimson': Color(0xFFDC143C),
+  'plum': Color(0xFF6B5560),
+  'salmon': Color(0xFFFA8072),
+  'tomato': Color(0xFFFF6347),
+  'orchid': Color(0xFFDA70D6),
+  'turquoise': Color(0xFF40E0D0),
+  'slate': Color(0xFF64748B),
+  'gray': Color(0xFF6B7280),
+  'grey': Color(0xFF6B7280),
+  'silver': Color(0xFF94A3B8),
+  'black': Color(0xFF111827),
+  'white': Color(0xFFF8FAFC),
+};
+
+/// Parse `#RRGGBB`, `#RGB`, `#AARRGGBB`, or standard CSS color names into a Flutter [Color] safely.
 Color hexToColor(String hex, {Color fallback = const Color(0xFF1D9BF0)}) {
-  final cleaned = hex.trim().replaceFirst('#', '');
-  if (cleaned.length == 6) {
+  final raw = hex.trim().toLowerCase();
+  if (raw.isEmpty) return fallback;
+  final named = _kNamedCssColors[raw];
+  if (named != null) return named;
+  final cleaned = raw.replaceFirst('#', '').replaceFirst('0x', '');
+  if (cleaned.length == 3) {
+    final expanded = '${cleaned[0]}${cleaned[0]}${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}';
+    final v = int.tryParse('FF$expanded', radix: 16);
+    if (v != null) return Color(v);
+  } else if (cleaned.length == 6) {
     final v = int.tryParse('FF$cleaned', radix: 16);
     if (v != null) return Color(v);
   } else if (cleaned.length == 8) {
@@ -218,14 +269,8 @@ class GlassContainer extends StatelessWidget {
   }
 }
 
-Color parseHexColor(String hex, [Color fallback = const Color(0xFF1D9BF0)]) {
-  final clean = hex.replaceFirst('#', '').trim();
-  if (clean.length == 6) {
-    final val = int.tryParse('FF$clean', radix: 16);
-    if (val != null) return Color(val);
-  }
-  return fallback;
-}
+Color parseHexColor(String hex, [Color fallback = const Color(0xFF1D9BF0)]) =>
+    hexToColor(hex, fallback: fallback);
 
 class UserAvatar extends StatelessWidget {
   const UserAvatar({

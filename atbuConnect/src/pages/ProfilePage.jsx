@@ -20,11 +20,14 @@ import { listDocuments, getMyPermissions, formatBytes } from '../api/library';
 import { initiateVerificationPayment, verifyPaystackPayment } from '../api/ads';
 import { listDepartments } from '../api/departments';
 import { useI18n, LANGUAGES } from '../i18n';
+import { useUniversity, getLevelLabelsForUniversity } from '../university';
 
 const TABS = ["communities", "questions", "saved", "uploads", "verification", "settings"];
 
 function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
   const { t, lang, setLang } = useI18n();
+  const { uniCode } = useUniversity();
+  const levelsForUni = getLevelLabelsForUniversity(uniCode, { includePostgrad: true });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get("tab");
@@ -66,6 +69,7 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
   const [verStatus, setVerStatus] = useState(null);
   const [verForm, setVerForm] = useState({ faculty: "", departmentName: "", level: "200 Level", reason: "", consent: false, document: null, livenessVideo: null });
   const [verBusy, setVerBusy] = useState(false);
+  const [ogTestVerify, setOgTestVerify] = useState(false);
   const [adminVerApps, setAdminVerApps] = useState([]);
 
   // Delete post & Delete account modals
@@ -507,7 +511,7 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                     </p>
                   </div>
 
-                  {user.isVerifiedStudent ? (
+                  {!ogTestVerify && user.isVerifiedStudent ? (
                     <div style={{ padding: 16, borderRadius: 16, background: "rgba(16,185,129,.12)", border: "1px solid rgba(16,185,129,.3)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
                       <div>
                         <strong style={{ color: "#059669" }}>Your Student Verification is Active!</strong>
@@ -517,8 +521,13 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                         <input type="checkbox" checked={user.hideAds} onChange={toggleHideAds} />
                         Hide In-Feed &amp; Comment Ads
                       </label>
+                      {user?.isOgAdmin && (
+                        <button type="button" className="btn btn-out" style={{ alignSelf: "flex-start", height: 36, minHeight: 36, fontSize: 12.5 }} onClick={() => setOgTestVerify(true)}>
+                          Test Verification Form (OG Admin)
+                        </button>
+                      )}
                     </div>
-                  ) : verStatus?.status === "awaiting_payment" ? (
+                  ) : (!ogTestVerify && verStatus?.status === "awaiting_payment") ? (
                     <div style={{ padding: 18, borderRadius: 16, background: "rgba(37,99,235,.10)", border: "1.5px solid rgba(37,99,235,.32)", display: "flex", flexDirection: "column", gap: 12 }}>
                       <div>
                         <strong style={{ fontSize: 15.5, color: "var(--accent)", display: "block", marginBottom: 4 }}>
@@ -586,9 +595,14 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                         </div>
                       )}
                     </div>
-                  ) : verStatus?.status === "pending" ? (
-                    <div style={{ padding: 16, borderRadius: 16, background: "rgba(245,158,11,.12)", fontSize: 14 }}>
-                      <strong>Application Pending Review:</strong> Your verification details are being reviewed by an administrator. Once your documents are approved, you will receive an in-app notification and email with a button to complete the ₦1,500 payment.
+                  ) : (!ogTestVerify && verStatus?.status === "pending") ? (
+                    <div style={{ padding: 16, borderRadius: 16, background: "rgba(245,158,11,.12)", fontSize: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+                      <div><strong>Application Pending Review:</strong> Your verification details are being reviewed by an administrator. Once your documents are approved, you will receive an in-app notification and email with a button to complete the ₦1,500 payment.</div>
+                      {user?.isOgAdmin && (
+                        <button type="button" className="btn btn-out" style={{ alignSelf: "flex-start", height: 36, minHeight: 36, fontSize: 12.5 }} onClick={() => setOgTestVerify(true)}>
+                          Test Verification Form (OG Admin)
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <form onSubmit={handleApplyVerification} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -632,7 +646,7 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                             <div className="sug-field">
                               <label htmlFor="sv-lvl">Academic Level *</label>
                               <select id="sv-lvl" className="inp" value={verForm.level} onChange={(e) => setVerForm((p) => ({ ...p, level: e.target.value }))}>
-                                {["100 Level", "200 Level", "300 Level", "400 Level", "500 Level", "Postgraduate"].map((l) => <option key={l} value={l}>{l}</option>)}
+                                {levelsForUni.map((l) => <option key={l} value={l}>{l}</option>)}
                               </select>
                             </div>
 

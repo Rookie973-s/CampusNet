@@ -1,6 +1,9 @@
+from django.conf import settings
 from rest_framework import generics, permissions
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
 
-from .models import Department, University
+from .models import AppRelease, Department, University
 from .serializers import DepartmentSerializer, UniversitySerializer
 from .tenancy import UNIVERSITY_CATALOG, get_request_university
 
@@ -66,3 +69,29 @@ class DepartmentListView(generics.ListAPIView):
         if not Department.objects.filter(university=uni).exists():
             ensure_university_catalog_seeded(only_code=uni)
         return Department.objects.filter(university=uni).prefetch_related("academic_departments")
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def app_version_view(request):
+    """GET /api/app-version/ — returns latest Android APK version & download link."""
+    rel = AppRelease.objects.filter(platform="android", is_active=True).first()
+    if rel is not None:
+        return Response({
+            "platform": rel.platform,
+            "latest_version": rel.latest_version,
+            "latest_build": rel.latest_build,
+            "min_supported_build": rel.min_supported_build,
+            "apk_url": rel.apk_url,
+            "release_notes": rel.release_notes,
+            "updated_at": rel.updated_at.isoformat(),
+        })
+    return Response({
+        "platform": "android",
+        "latest_version": getattr(settings, "ANDROID_APP_VERSION", "2.0.0"),
+        "latest_build": int(getattr(settings, "ANDROID_APP_BUILD", 2)),
+        "min_supported_build": 1,
+        "apk_url": getattr(settings, "ANDROID_APK_URL", ""),
+        "release_notes": "Multi-university support (ATBU, FUHSA, SAZU) and performance upgrades.",
+        "updated_at": None,
+    })

@@ -7,6 +7,7 @@ import {
 } from "../api/ads";
 import { listDepartments } from "../api/departments";
 import { COMMUNITY_CATEGORIES } from "../api/communities";
+import { useUniversity, getLevelLabelsForUniversity } from "../university";
 
 const STATUS_COLORS = {
   draft: { bg: "var(--surfH)", c: "var(--mut)" },
@@ -101,7 +102,9 @@ function AdPerformanceChart({ daily = [] }) {
 }
 
 export default function AdsPage({ user, onLogin, toast }) {
-  const isAdmin = user && (user.role === "admin");
+  const { uni, uniCode } = useUniversity();
+  const levelsForUni = getLevelLabelsForUniversity(uniCode, { includePostgrad: true });
+  const isAdmin = user && (user.role === "admin" || user.isOgAdmin);
   const [tab, setTab] = useState("tracker"); // tracker | create | admin
   const [campaigns, setCampaigns] = useState([]);
   const [adminCampaigns, setAdminCampaigns] = useState([]);
@@ -502,7 +505,7 @@ export default function AdsPage({ user, onLogin, toast }) {
                   <div>
                     <span className="lf-label">Academic Levels</span>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {LEVELS.map((lv) => (
+                      {levelsForUni.map((lv) => (
                         <button key={lv} type="button" className={`pill${wiz.levels.includes(lv) ? " on" : ""}`} onClick={() => toggleArr("levels", lv)}>{lv}</button>
                       ))}
                     </div>

@@ -121,15 +121,16 @@ class _FlutterLivenessCameraState extends State<FlutterLivenessCamera> {
 
   @override
   Widget build(BuildContext context) {
+    final cn = context.cn;
     if (widget.capturedPath != null) {
       return Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: CNColors.surfaceRecessed, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: cn.surfaceRecessed, borderRadius: BorderRadius.circular(16)),
         child: Column(
           children: [
-            const Icon(Icons.check_circle_rounded, color: CNColors.success, size: 42),
+            Icon(Icons.check_circle_rounded, color: cn.success, size: 42),
             const SizedBox(height: 8),
-            const Text('Live Camera Verification Captured', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            Text('Live Camera Verification Captured', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: cn.textPrimary)),
             const SizedBox(height: 10),
             TextButton.icon(
               onPressed: () {
@@ -147,12 +148,12 @@ class _FlutterLivenessCameraState extends State<FlutterLivenessCamera> {
     if (_denied) {
       return Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: CNColors.surfaceRecessed, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: cn.surfaceRecessed, borderRadius: BorderRadius.circular(16)),
         child: Column(
           children: [
-            const Icon(Icons.videocam_off_outlined, color: CNColors.accentLight, size: 38),
+            Icon(Icons.videocam_off_outlined, color: cn.accent, size: 38),
             const SizedBox(height: 8),
-            const Text('Camera Access Required', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text('Camera Access Required', style: TextStyle(fontWeight: FontWeight.w800, color: cn.textPrimary)),
             const SizedBox(height: 8),
             ElevatedButton(onPressed: openAppSettings, child: const Text('Open App Settings')),
           ],
@@ -182,11 +183,21 @@ class _FlutterLivenessCameraState extends State<FlutterLivenessCamera> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(color: const Color(0xCC0B1220), borderRadius: BorderRadius.circular(99)),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xDE0B1220),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                          ),
                           child: Text(
                             _recording ? '${_kPrompts[_promptIdx]} (${_secsLeft}s)' : 'Position your face inside the oval',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              decoration: TextDecoration.none,
+                            ),
                           ),
                         ),
                         Container(

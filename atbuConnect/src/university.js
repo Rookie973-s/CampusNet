@@ -66,6 +66,17 @@ export function normalizeUniCode(raw) {
   return UNIVERSITIES[v] ? v : "atbu";
 }
 
+export function getLevelsForUniversity(raw) {
+  const code = normalizeUniCode(raw);
+  if (code === "fuhsa" || code === "sazu") return ["100", "200", "300", "400"];
+  return ["100", "200", "300", "400", "500"];
+}
+
+export function getLevelLabelsForUniversity(raw, { includePostgrad = false } = {}) {
+  const base = getLevelsForUniversity(raw).map((l) => `${l} Level`);
+  return includePostgrad ? [...base, "Postgraduate"] : base;
+}
+
 export function getSelectedUniversity() {
   try {
     const saved = localStorage.getItem(UNI_STORAGE_KEY);

@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/landing_screen.dart';
@@ -40,11 +41,80 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
   int _lastSeenNotifId = 0;
   NotificationItem? _bannerNotif;
   Timer? _bannerTimer;
+  static bool _checkedAppUpdate = false;
+  static const int _kCurrentAppBuild = 2;
 
   @override
   void initState() {
     super.initState();
     _fabCtrl = AnimationController.unbounded(vsync: this, value: 0);
+    if (!_checkedAppUpdate) {
+      _checkedAppUpdate = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkForAppUpdate());
+    }
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    try {
+      final res = await ref.read(apiClientProvider).dio.get('/app-version/');
+      if (!mounted || res.data is! Map) return;
+      final data = Map<String, dynamic>.from(res.data as Map);
+      final latestBuild = (data['latest_build'] as num?)?.toInt() ?? 0;
+      final apkUrl = (data['apk_url'] ?? '').toString().trim();
+      final version = (data['latest_version'] ?? '').toString().trim();
+      final notes = (data['release_notes'] ?? '').toString().trim();
+      final force = data['force_update'] == true;
+      if (latestBuild > _kCurrentAppBuild && apkUrl.isNotEmpty) {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          barrierDismissible: !force,
+          builder: (ctx) {
+            final cn = ctx.cn;
+            return AlertDialog(
+              backgroundColor: cn.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              title: Row(
+                children: [
+                  Icon(Icons.system_update_rounded, color: cn.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      version.isNotEmpty ? 'Update Available (v$version)' : 'App Update Available',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: cn.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+              content: Text(
+                notes.isNotEmpty
+                    ? notes
+                    : 'A newer version of CampusNetwork is ready with improvements and fixes. Download the latest APK to stay up to date.',
+                style: TextStyle(color: cn.textSecondary, fontSize: 13.5, height: 1.45),
+              ),
+              actions: [
+                if (!force)
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text('Later', style: TextStyle(color: cn.textMuted, fontWeight: FontWeight.w700)),
+                  ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    final uri = Uri.tryParse(apkUrl);
+                    if (uri != null) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                    if (!force && ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                  icon: const Icon(Icons.download_rounded, size: 17),
+                  label: const Text('Download Update'),
+                ),
+              ],
+            );
+          },
+        );
+      }
+    } catch (_) {}
   }
 
   @override
@@ -291,7 +361,7 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                       const Spacer(),
                       LiquidTap(
                         onTap: () {
-                          if (user != null) {
+                          if (user != null && !user.isOgAdmin) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Signed in under ${uni.shortName}. Sign out to switch universities.'),
@@ -322,7 +392,7 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                                 uni.shortName,
                                 style: TextStyle(color: c.accent, fontWeight: FontWeight.w900, fontSize: 11.5),
                               ),
-                              if (user == null) ...[
+                              if (user == null || user.isOgAdmin) ...[
                                 const SizedBox(width: 2),
                                 Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: c.accent),
                               ],
@@ -782,7 +852,7 @@ class _HamburgerDrawerState extends ConsumerState<_HamburgerDrawer> {
                 ],
               ),
             ),
-            if (widget.user == null)
+            if (widget.user == null || (widget.user is CNUser && (widget.user as CNUser).isOgAdmin))
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                 child: LiquidTap(

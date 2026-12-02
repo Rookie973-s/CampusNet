@@ -39,10 +39,10 @@ def validate_pdf_upload(f):
 
     f.seek(0)
     head = f.read(1024)
-    if not head.startswith(b"%PDF-"):
+    if b"%PDF-" not in head:
         raise ValidationError("This file is not a valid PDF.")
 
-    f.seek(max(size - 2048, 0))
+    f.seek(max(size - 16384, 0))
     tail = f.read()
     if b"%%EOF" not in tail:
         raise ValidationError("This PDF looks truncated or corrupted.")

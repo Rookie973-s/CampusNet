@@ -675,12 +675,14 @@ class StudentVerificationApplyView(APIView):
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
 
     def post(self, request):
+        from .entitlements import is_og_admin
         user = request.user
+        og = is_og_admin(user)
         now = timezone.now()
         is_active = bool(user.is_verified_student and (not user.verification_expires_at or now < user.verification_expires_at))
-        if is_active:
+        if is_active and not og:
             return Response({"detail": "Your account is already student-verified."}, status=400)
-        if StudentVerificationApplication.objects.filter(
+        if not og and StudentVerificationApplication.objects.filter(
             user=user,
             status__in=[
                 StudentVerificationApplication.Status.PENDING,
@@ -719,7 +721,7 @@ class StudentVerificationApplyView(APIView):
             )
         save_kwargs = {
             "user": user,
-            "university": user.university,
+            "university": get_request_university(request),
             "status": StudentVerificationApplication.Status.PENDING,
             "is_renewal": is_renewal,
         }
@@ -745,10 +747,12 @@ class StudentVerificationStatusView(APIView):
             user=user, supporting_document__isnull=False
         ).exclude(supporting_document="").exists()
         paid = _has_paid_verification(user) or is_admin_or_mod(user)
+        from .entitlements import is_og_admin
         from advertising.payments import get_payment_gateway
         return Response({
             "is_verified_student": is_active,
             "is_expired": is_expired,
+            "can_test_reapply": is_og_admin(user),
             "verification_expires_at": exp.isoformat() if exp else None,
             "has_paid_verification": paid,
             "payment_required": get_payment_gateway().is_enabled() and not is_admin_or_mod(user),

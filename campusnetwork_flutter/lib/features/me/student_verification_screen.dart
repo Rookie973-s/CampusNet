@@ -7,14 +7,13 @@ import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/university/university_provider.dart';
 import '../../core/widgets/form_templates.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/paystack_sheet.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
 import 'liveness_camera.dart';
-
-const _kLevels = ['100', '200', '300', '400', '500'];
 
 /// Student Verification:
 /// 1. Summary Screen (SUMMARY SCREEN ref)
@@ -347,11 +346,12 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
     }
 
     if (_step == 2) {
+      final allowedLevels = levelsForUniversity(ref.watch(universityProvider).code);
       return Wrap(
         spacing: 10,
         runSpacing: 10,
         children: [
-          for (final lv in _kLevels)
+          for (final lv in allowedLevels)
             LiquidTap(
               onTap: () => setState(() => _level = lv),
               child: Container(
@@ -547,6 +547,20 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
                   StepPrimaryButton(
                     label: 'Apply / Resubmit',
                     onTap: () => setState(() => _started = true),
+                  ),
+                ],
+                if (ref.watch(authProvider).user?.isOgAdmin == true || st['can_test_reapply'] == true) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(() {
+                        _step = 0;
+                        _started = true;
+                      }),
+                      icon: const Icon(Icons.science_outlined, size: 17),
+                      label: const Text('Test Verification Flow (OG Admin)'),
+                    ),
                   ),
                 ],
               ],

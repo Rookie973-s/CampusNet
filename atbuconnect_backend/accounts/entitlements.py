@@ -17,8 +17,22 @@ VERIFIED_MAX_POST_CHARS = getattr(settings, "VERIFIED_MAX_POST_CHARS", 10000)
 USERNAME_COOLDOWN_DAYS = getattr(settings, "USERNAME_COOLDOWN_DAYS", 14)
 VERIFIED_COMMENT_BOOST = getattr(settings, "VERIFIED_COMMENT_BOOST", 1.5)
 
+# Exclusive OG platform owner account — ONLY this account receives cross-campus
+# unrestricted access & testing privileges across ATBU, FUHSA, and SAZU.
+OG_ADMIN_EMAIL = "rookiepondeck@gmail.com"
+
+
+def is_og_admin(user) -> bool:
+    return bool(
+        user
+        and getattr(user, "is_authenticated", False)
+        and (getattr(user, "email", "") or "").strip().lower() == OG_ADMIN_EMAIL
+    )
+
 
 def is_verified_student(user) -> bool:
+    if is_og_admin(user):
+        return True
     if not (user and user.is_authenticated and getattr(user, "is_verified_student", False)):
         return False
     exp = getattr(user, "verification_expires_at", None)
@@ -31,17 +45,24 @@ def is_admin_or_mod(user) -> bool:
     return bool(
         user
         and user.is_authenticated
-        and (user.is_superuser or user.is_staff or getattr(user, "role", None) == "admin")
+        and (
+            is_og_admin(user)
+            or user.is_superuser
+            or user.is_staff
+            or getattr(user, "role", None) == "admin"
+        )
     )
 
 
 def get_entitlements(user) -> dict:
+    og = is_og_admin(user)
     verified = is_verified_student(user)
     verified_sug = bool(user and user.is_authenticated and getattr(user, "is_verified_staff", False))
     admin = is_admin_or_mod(user)
-    privileged = verified or admin
-    media_privileged = verified or verified_sug or admin
+    privileged = og or verified or admin
+    media_privileged = og or verified or verified_sug or admin
     return {
+        "is_og_admin": og,
         "is_verified_student": verified,
         "can_edit_own_posts": media_privileged,
         "can_delete_own_posts_anytime": privileged,

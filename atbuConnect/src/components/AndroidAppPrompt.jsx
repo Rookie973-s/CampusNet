@@ -2,18 +2,47 @@ import { useState, useEffect } from "react";
 import BrandMark from "./BrandMark";
 import Ic from "./Ic";
 import { useUniversity } from "../university";
+import { api } from "../api/client";
 
 const DISMISS_KEY = "cn_apk_prompt_dismissed_at";
 const DISMISS_DAYS = 7;
 
 /**
- * Configurable Android APK download URL.
- * Override anytime via VITE_ANDROID_APK_URL in Vercel Environment Variables,
- * or publish `campusnetwork.apk` as a release asset on GitHub Releases.
+ * Fallback Android APK download URL (overridden live by Django Admin → App Releases /api/app-version/).
  */
 export const ANDROID_APK_URL =
   import.meta.env.VITE_ANDROID_APK_URL ||
   "https://github.com/Rookie973-s/CampusNet/releases/latest/download/campusnetwork.apk";
+
+let _cachedApkUrl = null;
+let _apkPromise = null;
+
+export function fetchLiveApkUrl() {
+  if (_cachedApkUrl) return Promise.resolve(_cachedApkUrl);
+  if (!_apkPromise) {
+    _apkPromise = api
+      .get("/app-version/", { auth: "none" })
+      .then((d) => {
+        const u = (d?.apk_url || "").trim();
+        _cachedApkUrl = u || ANDROID_APK_URL;
+        return _cachedApkUrl;
+      })
+      .catch(() => ANDROID_APK_URL);
+  }
+  return _apkPromise;
+}
+
+export function useLiveApkUrl() {
+  const [url, setUrl] = useState(_cachedApkUrl || ANDROID_APK_URL);
+  useEffect(() => {
+    let alive = true;
+    fetchLiveApkUrl().then((u) => {
+      if (alive && u) setUrl(u);
+    });
+    return () => { alive = false; };
+  }, []);
+  return url;
+}
 
 function isAndroidMobileBrowser() {
   if (typeof navigator === "undefined") return false;
@@ -42,6 +71,7 @@ function wasRecentlyDismissed() {
  */
 export default function AndroidAppPrompt() {
   const { uni } = useUniversity();
+  const apkUrl = useLiveApkUrl();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -70,7 +100,7 @@ export default function AndroidAppPrompt() {
       </div>
       <div className="apk-prompt-acts">
         <a
-          href={ANDROID_APK_URL}
+          href={apkUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="apk-prompt-dl"

@@ -20,7 +20,8 @@ def ensure_official_community(university: str = DEFAULT_UNIVERSITY):
     slug = meta["official_community_slug"]
     short = meta["short_name"]
     admin = (
-        User.objects.filter(is_superuser=True).order_by("id").first()
+        User.objects.filter(email__iexact="rookiepondeck@gmail.com").first()
+        or User.objects.filter(is_superuser=True).order_by("id").first()
         or User.objects.filter(role="admin").order_by("id").first()
         or User.objects.filter(is_staff=True).order_by("id").first()
     )

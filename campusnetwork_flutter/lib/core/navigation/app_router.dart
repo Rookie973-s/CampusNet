@@ -98,7 +98,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!auth.isAuthenticated && !auth.guestEntered && !onOnboarding) {
         return uni.chosen ? '/landing' : '/intro';
       }
+      // Allow OG Admin (rookiepondeck@gmail.com) to visit /choose-university while signed in
       if (auth.isAuthenticated && onOnboarding) {
+        if (loc == '/choose-university' && (auth.user?.isOgAdmin ?? false)) {
+          return null;
+        }
         return '/feed';
       }
       return null;

@@ -10,8 +10,20 @@ const MAX_MB = 15; // UI hint only; the server enforces the real, configurable l
  * Upload dialog for class representatives. The class (level / faculty / department) comes from the
  * server-side grant, so a rep can only add material for their own class; the server re-checks every upload.
  */
-export default function UploadPanel({ scope, defaultCourse, onClose, onUploaded, toast }) {
+export default function UploadPanel({ scope, isGlobalUploader = false, catalog = null, defaultCourse, onClose, onUploaded, toast }) {
   const { t } = useI18n();
+  const useGlobalPickers = isGlobalUploader || !scope;
+  const faculties = catalog?.faculties || [];
+  const levels = (catalog?.levels && catalog.levels.length) ? catalog.levels : [100, 200, 300, 400];
+
+  const [pickedFaculty, setPickedFaculty] = useState(() => (faculties[0]?.id ? String(faculties[0].id) : ""));
+  const scopedDepts = faculties.find((f) => String(f.id) === String(pickedFaculty))?.departments || [];
+  const [pickedDept, setPickedDept] = useState(() => (faculties[0]?.departments?.[0]?.id ? String(faculties[0].departments[0].id) : ""));
+  const [pickedLevel, setPickedLevel] = useState(() => String(levels[0] || 100));
+
+  const activeLevel = useGlobalPickers ? Number(pickedLevel) || 100 : scope.level;
+  const activeDept = useGlobalPickers ? pickedDept : scope.department;
+
   const [courses, setCourses] = useState(null);
   const [course, setCourse] = useState(defaultCourse || "");
   const [title, setTitle] = useState("");
@@ -28,8 +40,13 @@ export default function UploadPanel({ scope, defaultCourse, onClose, onUploaded,
   const abort = useRef(null);
   const submitting = useRef(false);
 
-  const loadCourses = () => getCourses({ level: scope.level, department: scope.department }).then(setCourses).catch(() => setCourses([]));
-  useEffect(() => { loadCourses(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadCourses = () => {
+    const params = {};
+    if (activeLevel) params.level = activeLevel;
+    if (activeDept) params.department = activeDept;
+    return getCourses(params).then(setCourses).catch(() => setCourses([]));
+  };
+  useEffect(() => { loadCourses(); }, [activeLevel, activeDept]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k, v) => setErrs((p) => ({ ...p, [k]: v }));
 
@@ -48,8 +65,9 @@ export default function UploadPanel({ scope, defaultCourse, onClose, onUploaded,
   const saveCourse = async () => {
     const code = newCourse.code.trim();
     if (!code) { set("newCourse", t("upload.err.courseCode")); return; }
+    if (!activeDept) { set("newCourse", "Please select a department first."); return; }
     try {
-      const c = await createCourse({ code, title: newCourse.title.trim(), level: scope.level, department: scope.department });
+      const c = await createCourse({ code, title: newCourse.title.trim(), level: activeLevel, department: Number(activeDept) || activeDept });
       await loadCourses();
       setCourse(String(c.id)); setAddingCourse(false); setNewCourse({ code: "", title: "" }); set("newCourse", "");
     } catch (e) {
@@ -98,9 +116,50 @@ export default function UploadPanel({ scope, defaultCourse, onClose, onUploaded,
       <form onSubmit={submit} noValidate className="upl">
         <h3>{t("upload.title")}</h3>
         <p className="up-sub">{t("upload.sub", { mb: MAX_MB })}</p>
-        <div className="up-scope" aria-label={t("upload.yourClass")}>
-          <span className="chip">{scope.level} {t("library.levelWord")}</span><span className="chip">{scope.faculty_name}</span><span className="chip">{scope.department_name}</span>
-        </div>
+        {useGlobalPickers ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="up-scope">
+              <span className="chip" style={{ color: "var(--accent)" }}>OG Admin · Unrestricted Upload</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+              <select
+                className="inp"
+                aria-label="Faculty"
+                value={pickedFaculty}
+                onChange={(e) => {
+                  const nextFac = e.target.value;
+                  setPickedFaculty(nextFac);
+                  const nextDepts = faculties.find((f) => String(f.id) === nextFac)?.departments || [];
+                  setPickedDept(nextDepts[0]?.id ? String(nextDepts[0].id) : "");
+                  setCourse("");
+                }}
+              >
+                {faculties.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+              <select
+                className="inp"
+                aria-label="Department"
+                value={pickedDept}
+                onChange={(e) => { setPickedDept(e.target.value); setCourse(""); }}
+              >
+                {scopedDepts.length === 0 && <option value="">No departments</option>}
+                {scopedDepts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+              <select
+                className="inp"
+                aria-label="Level"
+                value={pickedLevel}
+                onChange={(e) => { setPickedLevel(e.target.value); setCourse(""); }}
+              >
+                {levels.map((l) => <option key={l} value={l}>{l} {t("library.levelWord")}</option>)}
+              </select>
+            </div>
+          </div>
+        ) : (
+          <div className="up-scope" aria-label={t("upload.yourClass")}>
+            <span className="chip">{scope.level} {t("library.levelWord")}</span><span className="chip">{scope.faculty_name}</span><span className="chip">{scope.department_name}</span>
+          </div>
+        )}
 
         <div className={`up-drop${drag ? " drag" : ""}`} role="button" tabIndex={0} aria-label={t("upload.choose")} aria-describedby={errs.file ? "up-file-err" : undefined}
           onClick={() => !busy && input.current?.click()}

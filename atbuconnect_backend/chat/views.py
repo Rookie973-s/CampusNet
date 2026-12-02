@@ -77,7 +77,8 @@ class ConversationViewSet(viewsets.GenericViewSet):
         if not sug_id:
             return Response({"detail": "sug_id is required."}, status=400)
         sug_rep = get_object_or_404(User, pk=sug_id, is_active=True)
-        if getattr(sug_rep, "university", "atbu") != getattr(request.user, "university", "atbu"):
+        from accounts.entitlements import is_og_admin
+        if not is_og_admin(request.user) and getattr(sug_rep, "university", "atbu") != getattr(request.user, "university", "atbu"):
             return Response(
                 {"detail": "You can only chat with verified SUG representatives from your own university."},
                 status=status.HTTP_403_FORBIDDEN,

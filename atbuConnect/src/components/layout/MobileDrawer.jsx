@@ -7,7 +7,7 @@ import UserAvatar from '../ui/UserAvatar';
 import VerifiedBadge from '../ui/VerifiedBadge';
 import { TRENDING } from '../../data';
 import { listTrendingTopics } from '../../api/questions';
-import { ANDROID_APK_URL } from '../AndroidAppPrompt';
+import { useLiveApkUrl } from '../AndroidAppPrompt';
 import { useUniversity } from '../../university';
 
 function HamburgerIcon({ open }) {
@@ -40,6 +40,7 @@ function HamburgerIcon({ open }) {
 function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniversity, toggleTheme, theme, unread }) {
   const navigate = useNavigate();
   const { uni } = useUniversity();
+  const apkUrl = useLiveApkUrl();
   const [topics, setTopics] = useState([]);
 
   useEffect(() => {
@@ -122,7 +123,7 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
             <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <Ic n="cap" s={17} c="var(--accent)" />
             </span>
-            <span>{user ? `Campus: ${uni.shortName}` : `Switch University (${uni.shortName})`}</span>
+            <span>{user && !user.isOgAdmin ? `Campus: ${uni.shortName}` : `Switch University (${uni.shortName})`}</span>
           </button>
           <button
             type="button"
@@ -135,7 +136,7 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
             SUG Access
           </button>
           <a
-            href={ANDROID_APK_URL}
+            href={apkUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="mob-drawer-item"

@@ -353,3 +353,155 @@ class MultiUniversityIsolationTests(TestCase):
         self.assertIn("fuhsa_student", body_all)
         self.assertIn("atbu_student", body_all)
         self.assertIn("sazu_student", body_all)
+
+    def test_og_admin_exclusive_privileges_and_isolation_for_regular_users(self):
+        from communities.services import ensure_official_community
+        from departments.views import ensure_university_catalog_seeded
+
+        ensure_university_catalog_seeded("fuhsa")
+
+        og = User.objects.create_user(
+            username="cenetadmin",
+            email="rookiepondeck@gmail.com",
+            password="OgPassword123!",
+            first_name="CENET",
+            last_name="Admin",
+            university="atbu",
+        )
+        # Regular student on ATBU cannot switch campuses or upload PDFs globally
+        self.client.force_authenticate(self.atbu_user)
+        r_reg_me = self.client.get("/api/auth/me/")
+        self.assertFalse(r_reg_me.json()["is_og_admin"])
+        r_reg_perm = self.client.get("/api/library/permissions/")
+        self.assertFalse(r_reg_perm.json()["can_upload"])
+        self.assertFalse(r_reg_perm.json()["is_global_uploader"])
+
+        # OG Admin can switch campuses via X-University, see FUHSA posts, and delete them
+        q_fuhsa = Question.objects.create(
+            author=self.fuhsa_user,
+            university="fuhsa",
+            department=Department.objects.filter(university="fuhsa").first(),
+            title="FUHSA Post for OG Check",
+            body="Checking OG multi-campus moderation.",
+        )
+        self.client.force_authenticate(og)
+        r_og_me = self.client.get("/api/auth/me/")
+        self.assertTrue(r_og_me.json()["is_og_admin"])
+
+        r_og_fuhsa = self.client.get("/api/questions/", HTTP_X_UNIVERSITY="fuhsa")
+        self.assertEqual(r_og_fuhsa.status_code, 200)
+        results = r_og_fuhsa.json()["results"]
+        self.assertTrue(any(q["id"] == q_fuhsa.pk for q in results))
+        # Also verify dept_color is returned on Question items
+        matched_q = next(q for q in results if q["id"] == q_fuhsa.pk)
+        self.assertEqual(matched_q["dept_color"], q_fuhsa.department.color)
+
+        # OG Admin has global PDF upload permissions without a ClassRepresentative row
+        r_og_perm = self.client.get("/api/library/permissions/", HTTP_X_UNIVERSITY="fuhsa")
+        self.assertTrue(r_og_perm.json()["can_upload"])
+        self.assertTrue(r_og_perm.json()["is_global_uploader"])
+
+        # OG Admin can delete a post on FUHSA without being verified
+        r_del = self.client.delete(f"/api/questions/{q_fuhsa.pk}/", HTTP_X_UNIVERSITY="fuhsa")
+        self.assertEqual(r_del.status_code, 204)
+
+        # OG Admin owns official communities across all 3 universities
+        for code in ("atbu", "fuhsa", "sazu"):
+            comm = ensure_official_community(university=code)
+            self.assertEqual(comm.creator_id, og.pk)
+
+    def test_sug_application_blocks_duplicate_email_for_regular_users(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from departments.views import ensure_university_catalog_seeded
+
+        ensure_university_catalog_seeded("fuhsa")
+        fac = Department.objects.filter(university="fuhsa").first()
+        png_bytes = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
+            b"\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        # Regular user cannot submit SUG application using another user's email
+        self.client.force_authenticate(self.fuhsa_user)
+        r_dup = self.client.post(
+            "/api/applications/",
+            {
+                "first_name": "Test",
+                "last_name": "Rep",
+                "email": self.atbu_user.email,
+                "phone": "08012345678",
+                "department": fac.pk,
+                "role_title": "Director of Academics",
+                "bio": "Student leader",
+                "why": "Serve students",
+                "supporting_document": SimpleUploadedFile("id.png", png_bytes, content_type="image/png"),
+            },
+            format="multipart",
+            HTTP_X_UNIVERSITY="fuhsa",
+        )
+        self.assertEqual(r_dup.status_code, 400)
+        self.assertIn("email", r_dup.json())
+
+    def test_student_verification_accepts_academic_department_pk(self):
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from departments.views import ensure_university_catalog_seeded
+        from library.models import AcademicDepartment
+
+        ensure_university_catalog_seeded("fuhsa")
+        fuhsa_fac = Department.objects.filter(university="fuhsa").first()
+        sub_dept, _ = AcademicDepartment.objects.get_or_create(faculty=fuhsa_fac, name="Nursing Science")
+        buf = BytesIO()
+        Image.new("RGB", (10, 10), color=(37, 99, 235)).save(buf, format="PNG")
+        png_bytes = buf.getvalue()
+        self.client.force_authenticate(self.fuhsa_user)
+        # Sending AcademicDepartment.pk in `department` must resolve cleanly instead of "Invalid pk"
+        r = self.client.post(
+            "/api/verification/apply/",
+            {
+                "faculty": fuhsa_fac.pk,
+                "department": sub_dept.pk,
+                "level": "300",
+                "consent": "true",
+                "supporting_document": SimpleUploadedFile("id.png", png_bytes, content_type="image/png"),
+            },
+            format="multipart",
+            HTTP_X_UNIVERSITY="fuhsa",
+        )
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["department_name"], "Nursing Science")
+
+    def test_university_levels_and_app_version_endpoint(self):
+        from departments.models import AppRelease
+
+        # Library catalog levels: FUHSA & SAZU only 100..400, ATBU 100..500
+        self.client.force_authenticate(self.fuhsa_user)
+        r_fuhsa = self.client.get("/api/library/catalog/")
+        self.assertEqual(r_fuhsa.status_code, 200)
+        self.assertEqual(r_fuhsa.json()["levels"], [100, 200, 300, 400])
+
+        self.client.force_authenticate(self.sazu_user)
+        r_sazu = self.client.get("/api/library/catalog/")
+        self.assertEqual(r_sazu.status_code, 200)
+        self.assertEqual(r_sazu.json()["levels"], [100, 200, 300, 400])
+
+        self.client.force_authenticate(self.atbu_user)
+        r_atbu = self.client.get("/api/library/catalog/")
+        self.assertEqual(r_atbu.status_code, 200)
+        self.assertEqual(r_atbu.json()["levels"], [100, 200, 300, 400, 500])
+
+        # AppRelease version endpoint
+        AppRelease.objects.create(
+            platform="android",
+            latest_version="2.1.0",
+            latest_build=3,
+            min_supported_build=1,
+            apk_url="https://example.com/campusnetwork-2.1.0.apk",
+            release_notes="Multi-university & push notifications.",
+        )
+        r_ver = self.client.get("/api/app-version/")
+        self.assertEqual(r_ver.status_code, 200)
+        self.assertEqual(r_ver.json()["latest_version"], "2.1.0")
+        self.assertEqual(r_ver.json()["latest_build"], 3)
+        self.assertEqual(r_ver.json()["apk_url"], "https://example.com/campusnetwork-2.1.0.apk")

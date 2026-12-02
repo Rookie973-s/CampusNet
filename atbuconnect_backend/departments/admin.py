@@ -3,8 +3,14 @@ from django.contrib import admin
 from django.utils.safestring import mark_safe
 
 from .admin_tenancy import CampusScopedAdminMixin
-from .models import Department, University
+from .models import AppRelease, Department, University
 from library.models import AcademicDepartment
+
+
+@admin.register(AppRelease)
+class AppReleaseAdmin(admin.ModelAdmin):
+    list_display = ["platform", "latest_version", "latest_build", "min_supported_build", "apk_url", "is_active", "updated_at"]
+    list_filter = ["platform", "is_active"]
 
 
 @admin.register(University)

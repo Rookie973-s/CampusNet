@@ -25,7 +25,12 @@ User = get_user_model()
 
 
 def _is_platform_admin(user):
-    return bool(user and user.is_authenticated and (user.is_superuser or getattr(user, "role", None) == "admin"))
+    from accounts.entitlements import is_og_admin
+    return bool(
+        user
+        and user.is_authenticated
+        and (is_og_admin(user) or user.is_superuser or getattr(user, "role", None) == "admin")
+    )
 
 
 def _get_membership(community, user):
