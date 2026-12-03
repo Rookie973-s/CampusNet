@@ -5,6 +5,7 @@ import FeatureCarousel from '../components/home/FeatureCarousel';
 import FacultyStrip from '../components/home/FacultyStrip';
 import { useI18n } from '../i18n';
 import { useUniversity } from '../university';
+import useSeo from '../hooks/useSeo';
 import bg1 from '../images/bg.webp';
 import bg2 from '../images/bgg.webp';
 import bg3 from '../images/bggg.webp';
@@ -24,6 +25,13 @@ function HomePage({ nav, onNav }) {
   const { uni, uniCode } = useUniversity();
   const navigate = useNavigate();
   const [slide, setSlide] = useState(0);
+
+  useSeo({
+    title: "CampusNetwork (Cenet) — Campus Network for ATBU, FUHSA & SAZU Students",
+    description:
+      "CampusNetwork (Cenet) is the official Campus Network for Bauchi State university students — ATBU Bauchi, FUHSA Azare, and Sa'adu Zungur University (SAZU). Ask campus questions, read student answers, download lecture PDFs, and join student communities.",
+    canonical: "https://campusnetwork.com.ng/",
+  });
 
   // Slow background cross-fade; skipped for reduced-motion users and hidden tabs.
   useEffect(() => {

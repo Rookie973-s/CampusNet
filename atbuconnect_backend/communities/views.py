@@ -60,12 +60,24 @@ class CommunityViewSet(viewsets.ModelViewSet):
         uni = get_request_university(self.request)
         # Guarantee official CampusNetwork community exists for this university
         ensure_official_community(uni)
+        u = self.request.user
+        # Allow unauthenticated visitors clicking a Google/shared link to read any PUBLIC community by slug
+        if (
+            not (u and u.is_authenticated)
+            and self.action in ("retrieve", "posts")
+            and self.kwargs.get("slug")
+        ):
+            qs = Community.objects.filter(visibility=Community.Visibility.PUBLIC).select_related("creator").annotate(
+                n_followers=Count("memberships", distinct=True),
+                n_posts=Count("posts", distinct=True),
+                latest_post_at=Max("posts__created_at"),
+            )
+            return qs
         qs = Community.objects.filter(university=uni).select_related("creator").annotate(
             n_followers=Count("memberships", distinct=True),
             n_posts=Count("posts", distinct=True),
             latest_post_at=Max("posts__created_at"),
         )
-        u = self.request.user
         if not _is_platform_admin(u):
             if u and u.is_authenticated:
                 qs = qs.filter(Q(visibility=Community.Visibility.PUBLIC) | Q(memberships__user=u)).distinct()

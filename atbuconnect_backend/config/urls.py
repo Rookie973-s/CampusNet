@@ -11,6 +11,7 @@ from django.http import Http404, HttpResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 
+from config import seo as seo_views
 from departments.admin_tenancy import switch_admin_campus_view
 
 
@@ -62,6 +63,13 @@ api_urlpatterns = [
     path("", include("chat.urls")),
     # Advertising & Ad Tracking (Module 3)
     path("", include("advertising.urls")),
+    # Live SEO Sitemap & Quora/Reddit-style SSR pages for search engine crawlers
+    path("seo/sitemap.xml", seo_views.sitemap_xml_view, name="seo-sitemap"),
+    path("seo/home/", seo_views.seo_home_or_feed_view, {"mode": "home"}, name="seo-home"),
+    path("seo/feed/", seo_views.seo_home_or_feed_view, {"mode": "feed"}, name="seo-feed"),
+    path("seo/q/<str:lookup>/", seo_views.seo_question_view, name="seo-question"),
+    path("seo/community/<slug:slug>/", seo_views.seo_community_view, name="seo-community"),
+    path("seo/campus/<str:code>/", seo_views.seo_campus_view, name="seo-campus"),
 ]
 
 urlpatterns = [

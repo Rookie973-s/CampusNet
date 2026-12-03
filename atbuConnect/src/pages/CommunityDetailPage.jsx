@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import useSeo from "../hooks/useSeo";
+import { UNIVERSITIES } from "../university";
 import Ic from "../components/Ic";
 import { Modal, Skel } from "../components/ui/shared";
 import UserAvatar from "../components/ui/UserAvatar";
@@ -156,6 +158,17 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
   const { slug } = useParams();
   const navigate = useNavigate();
   const [comm, setComm] = useState(null);
+
+  useSeo(
+    comm
+      ? {
+          title: `${comm.name} — ${(UNIVERSITIES[comm.university] || UNIVERSITIES.atbu).shortName} Community | CampusNetwork (Cenet)`,
+          description: (comm.description || `Join ${comm.name} on CampusNetwork (Cenet).`).slice(0, 158),
+          canonical: `https://campusnetwork.com.ng/communities/${comm.slug}`,
+          ogImage: comm.cover_url || comm.avatar_url || undefined,
+        }
+      : {}
+  );
   const [posts, setPosts] = useState([]);
   const [sort, setSort] = useState("recent");
   const [loading, setLoading] = useState(true);

@@ -18,6 +18,9 @@ export default function Footer() {
           </div>
         </div>
         <nav className="site-footer-links" aria-label="Footer">
+          <Link to="/campus/atbu">ATBU</Link>
+          <Link to="/campus/fuhsa">FUHSA</Link>
+          <Link to="/campus/sazu">SAZU</Link>
           <Link to="/about">About</Link>
           <Link to="/communities">Communities</Link>
           <Link to="/apply">SUG Access</Link>

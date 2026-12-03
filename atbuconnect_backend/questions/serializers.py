@@ -155,7 +155,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Question
         fields = [
-            "id", "public_id", "user", "dept", "dept_color", "title", "body", "body_html", "tags", "time",
+            "id", "public_id", "university", "user", "dept", "dept_color", "title", "body", "body_html", "tags", "time",
             "votes", "likes", "ans", "views", "answered",
             "voted", "liked", "saved", "media", "promoted",
             "can_delete", "can_edit", "delete_deadline",
@@ -163,7 +163,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
             "created_at", "edited_at",
         ]
         read_only_fields = [
-            "id", "public_id", "votes", "likes", "ans", "views", "answered",
+            "id", "public_id", "university", "votes", "likes", "ans", "views", "answered",
             "poll_options", "poll_total_votes", "my_poll_option", "created_at", "edited_at",
         ]
 

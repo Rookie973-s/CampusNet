@@ -8,6 +8,8 @@ import AuthorPopover from '../components/feed/AuthorPopover';
 import AdCard from '../components/ads/AdCard';
 import QuickAskModal from '../modals/QuickAskModal';
 import { useI18n } from '../i18n';
+import { useUniversity } from '../university';
+import useSeo from '../hooks/useSeo';
 import CategoryPicker from '../components/CategoryPicker';
 import {
   listQuestionsPage, listTrendingTopics, voteQuestion, likeQuestion, bookmarkQuestion, deleteQuestion,
@@ -105,11 +107,21 @@ function LeftSidebarTopics({ topicF, setTopicF, depts, stats }) {
 
 function FeedPage({ user, onLogin, toast, onViewQ }) {
   const { t } = useI18n();
+  const { uni } = useUniversity();
   const [filter, setFilter] = useState("Trending");
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [topicF, setTopicF] = useState(searchParams.get("topic") || "All");
   const discovery = searchParams.get("discovery") || "";
+
+  useSeo({
+    title:
+      topicF && topicF !== "All"
+        ? `${topicF} Discussions — ${uni.shortName} | CampusNetwork (Cenet)`
+        : `${uni.shortName} Student Feed & Questions — CampusNetwork (Cenet)`,
+    description: `Browse live ${uni.shortName} (${uni.name}) student questions, campus discussions, exam tips, and verified SUG replies on CampusNetwork (Cenet).`,
+    canonical: "https://campusnetwork.com.ng/feed",
+  });
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);

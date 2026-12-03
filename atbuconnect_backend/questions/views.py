@@ -156,13 +156,33 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticatedOrReadOnly()]
 
     def get_object(self):
-        """Resolve post by unguessable public_id (e.g. wT9jsmhs) OR legacy numeric pk."""
+        """Resolve post by unguessable public_id (e.g. wT9jsmhs) OR legacy numeric pk.
+
+        Authenticated users remain strictly isolated to their own university.
+        Unauthenticated visitors arriving from Google Search or shared links (`/q/<public_id>`)
+        may read a public question regardless of their default guest X-University header.
+        """
         from django.http import Http404
         lookup = str(self.kwargs.get(self.lookup_field, "")).strip()
         qs = self.filter_queryset(self.get_queryset())
         obj = qs.filter(public_id=lookup).first()
         if obj is None and lookup.isdigit():
             obj = qs.filter(pk=int(lookup)).first()
+        if (
+            obj is None
+            and not getattr(self.request.user, "is_authenticated", False)
+            and self.action in ("retrieve", "comments")
+            and lookup
+        ):
+            base_qs = super().get_queryset().annotate(
+                n_likes=Count("likes_set", distinct=True),
+                n_up=Count("votes_set", filter=Q(votes_set__direction="up"), distinct=True),
+                n_down=Count("votes_set", filter=Q(votes_set__direction="down"), distinct=True),
+                n_ans=Count("answers", distinct=True),
+                n_poll_votes=Count("poll_votes", distinct=True),
+                n_bookmarks=Count("bookmarks", distinct=True),
+            )
+            obj = base_qs.filter(public_id=lookup).first()
         if obj is None:
             raise Http404("Post not found.")
         self.check_object_permissions(self.request, obj)

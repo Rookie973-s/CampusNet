@@ -1,4 +1,16 @@
 User-agent: *
 Allow: /
+Allow: /feed
+Allow: /q/
+Allow: /communities
+Allow: /campus/
+Allow: /sug
+Allow: /about
+Disallow: /intro
+Disallow: /choose-university
+Disallow: /welcome
+Disallow: /chats
+Disallow: /profile
+Disallow: /ads
 
 Sitemap: https://campusnetwork.com.ng/sitemap.xml

@@ -1,5 +1,56 @@
 {
   "rewrites": [
-    { "source": "/((?!robots\\.txt|sitemap\\.xml).*)", "destination": "/index.html" }
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://api.campusnetwork.com.ng/api/seo/sitemap.xml"
+    },
+    {
+      "source": "/q/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|bingbot|yandex|duckduckbot|baiduspider|slurp|applebot|facebookexternalhit|twitterbot|whatsapp|linkedinbot|telegrambot|discordbot|petalbot|semrushbot|ahrefsbot|gptbot|oai-searchbot|perplexitybot).*"
+        }
+      ],
+      "destination": "https://api.campusnetwork.com.ng/api/seo/q/:id/"
+    },
+    {
+      "source": "/communities/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|bingbot|yandex|duckduckbot|baiduspider|slurp|applebot|facebookexternalhit|twitterbot|whatsapp|linkedinbot|telegrambot|discordbot|petalbot|semrushbot|ahrefsbot|gptbot|oai-searchbot|perplexitybot).*"
+        }
+      ],
+      "destination": "https://api.campusnetwork.com.ng/api/seo/community/:slug/"
+    },
+    {
+      "source": "/campus/:code",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|bingbot|yandex|duckduckbot|baiduspider|slurp|applebot|facebookexternalhit|twitterbot|whatsapp|linkedinbot|telegrambot|discordbot|petalbot|semrushbot|ahrefsbot|gptbot|oai-searchbot|perplexitybot).*"
+        }
+      ],
+      "destination": "https://api.campusnetwork.com.ng/api/seo/campus/:code/"
+    },
+    {
+      "source": "/feed",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|bingbot|yandex|duckduckbot|baiduspider|slurp|applebot|facebookexternalhit|twitterbot|whatsapp|linkedinbot|telegrambot|discordbot|petalbot|semrushbot|ahrefsbot|gptbot|oai-searchbot|perplexitybot).*"
+        }
+      ],
+      "destination": "https://api.campusnetwork.com.ng/api/seo/feed/"
+    },
+    {
+      "source": "/((?!robots\\.txt|sitemap\\.xml).*)",
+      "destination": "/index.html"
+    }
   ]
 }

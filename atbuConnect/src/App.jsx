@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from "react";
-import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, useNavigate, useLocation, useParams } from "react-router-dom";
 
 import GlobalStyle from "./components/GlobalStyle";
 import Ic from "./components/Ic";
 import useToast from "./hooks/useToast";
+import { isSearchCrawler } from "./hooks/useSeo";
 import { ToastContainer, BackToTop } from "./components/ui/shared";
 import T from "./tokens";
 import { useI18n } from "./i18n";
@@ -61,6 +62,20 @@ const initialTheme = () => {
   } catch { /* ignore */ }
   return "light";
 };
+
+function CampusEntryRoute({ user }) {
+  const { code } = useParams();
+  const navigate = useNavigate();
+  const { selectUniversity } = useUniversity();
+  useEffect(() => {
+    if (!user || user.isOgAdmin) {
+      selectUniversity(code, { markChosen: true });
+    }
+    markSeen();
+    navigate("/feed", { replace: true });
+  }, [code, user, selectUniversity, navigate]);
+  return null;
+}
 
 export default function App() {
   const navigate = useNavigate();
@@ -124,7 +139,7 @@ export default function App() {
 
   useEffect(() => {
     if (location.pathname !== "/") return;
-    if (tokenStore.isLoggedIn()) return;
+    if (tokenStore.isLoggedIn() || isSearchCrawler()) return;
     if (!chosen) {
       navigate("/intro", { replace: true });
       return;
@@ -200,6 +215,7 @@ export default function App() {
           <Route path="/" element={<HomePage nav={nav("hero")} onNav={handleNav} />} />
           <Route path="/intro" element={<GlobalWelcomePage user={user} onLogin={openLogin} />} />
           <Route path="/choose-university" element={<GlobalWelcomePage user={user} onLogin={openLogin} startAtPicker />} />
+          <Route path="/campus/:code" element={<CampusEntryRoute user={user} />} />
           <Route path="/welcome" element={<LandingPage onLogin={openLogin} onRegister={openRegister} />} />
           <Route path="/feed" element={
             viewQ
