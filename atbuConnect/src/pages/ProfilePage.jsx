@@ -26,12 +26,13 @@ const TABS = ["communities", "questions", "saved", "uploads", "verification", "s
 
 function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
   const { t, lang, setLang } = useI18n();
-  const { uniCode } = useUniversity();
+  const { uni, uniCode } = useUniversity();
   const levelsForUni = getLevelLabelsForUniversity(uniCode, { includePostgrad: true });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get("tab");
-  const [tab, setTab] = useState(TABS.includes(initialTab) ? initialTab : "communities");
+  // null = Image #2 stacked section menu; non-null = active opened section detail view
+  const [tab, setTab] = useState(TABS.includes(initialTab) ? initialTab : null);
 
   const [myComms, setMyComms] = useState([]);
   const [myQs, setMyQs] = useState([]);
@@ -98,6 +99,7 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
   useEffect(() => {
     const urlTab = searchParams.get("tab");
     if (urlTab && TABS.includes(urlTab)) setTab(urlTab);
+    else if (!urlTab) setTab(null);
   }, [searchParams]);
 
   useEffect(() => {
@@ -120,7 +122,7 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !tab) return;
     setLoading(true);
     const done = () => setLoading(false);
     if (tab === "communities") listCommunities({ mine: true }).then((r) => setMyComms(r.results)).catch(() => setMyComms([])).finally(done);
@@ -297,133 +299,199 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
     settings: t("profile.tab.settings"),
   };
 
+  const openSection = (id) => {
+    setTab(id);
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set("tab", id);
+    else next.delete("tab");
+    setSearchParams(next, { replace: true });
+  };
+
+  const compactNum = (n) => {
+    const v = Number(n) || 0;
+    if (v >= 1000000) return `${(v / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+    return String(v);
+  };
+
+  const statusBadges = [
+    user.isVerifiedStaff && { id: "sug", ic: "shield", color: "#3B82F6", title: "Verified SUG / Staff", detail: "Official verified SUG representative on CampusNetwork." },
+    perm.can_upload && { id: "rep", ic: "file", color: "#8B5CF6", title: t("profile.classRep"), detail: "Authorized to upload course PDFs to the Library." },
+    user.emailVerified
+      ? { id: "email", ic: "check", color: "#10B981", title: "Email Verified", detail: user.email }
+      : { id: "email", ic: "mail", color: "#F59E0B", title: "Email Unverified", detail: `${user.email} — Tap Verify Now to confirm your email.`, action: () => setEmailModalOpen(true), actionLabel: "Verify Now" },
+    user.avatarUrl && { id: "photo", ic: "trash", color: "#EF4444", title: "Remove Profile Photo", detail: "Switch back to your initials avatar.", action: handleRemoveAvatar, actionLabel: "Remove Photo" },
+  ].filter(Boolean);
+  const selectedBadge = statusBadges.find((b) => b.id === activeBadge) || null;
+
+  const menuSections = [
+    { id: "communities", label: tabLabel.communities, badge: myComms.length > 0 ? String(myComms.length) : null },
+    { id: "questions", label: tabLabel.questions, badge: (user.questions ?? 0) > 0 ? String(user.questions) : null },
+    { id: "saved", label: tabLabel.saved, badge: savedQs.length > 0 ? String(savedQs.length) : null },
+    { id: "uploads", label: tabLabel.uploads, badge: perm.can_upload ? "Class Rep" : null },
+    { id: "verification", label: tabLabel.verification, badge: user.isVerifiedStudent ? "Verified" : null, badgeTone: user.isVerifiedStudent ? "ok" : null },
+    { id: "settings", label: tabLabel.settings, badge: !user.emailVerified ? "Verify Email" : null, badgeTone: !user.emailVerified ? "warn" : null },
+  ];
+
   return (
     <div className="pf-wrap">
-      {/* Header Banner — Waving-hand emoji replaced with professional UI icon + Profile Picture Upload */}
-      <section className="pf-hello raised fu">
-        <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", flex: 1 }}>
-          <div style={{ position: "relative" }}>
-            <UserAvatar src={user.avatarUrl} av={user.av} bg={user.bg} size={82} border="4px solid var(--surf)" />
-            <button
-              type="button"
-              onClick={() => avatarInput.current?.click()}
-              disabled={avatarBusy}
-              aria-label="Upload profile picture"
-              title="Change profile picture"
-              style={{
-                position: "absolute", bottom: -2, right: -2, width: 32, height: 32, borderRadius: "50%",
-                background: "var(--accent)", color: "#fff", border: "2px solid var(--surf)",
-                display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--sh-1)",
-              }}
-            >
-              <Ic n="camera" s={14} />
-            </button>
-            <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleAvatarPick(f);
-              e.target.value = "";
-            }} />
-          </div>
-
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <h1 style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span>{t("profile.hello", { name: first })}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: 10, background: "rgba(37,99,235,.12)", color: "var(--accent)" }}>
-                <Ic n="cap" s={19} />
-              </span>
-              {user.isVerifiedStudent && <VerifiedBadge size={20} showLabel />}
-            </h1>
-            <p>{subtitle || t("profile.helloSub")}</p>
-            {/* Compact horizontal icon-only badges (no matric number): tap any icon to reveal full info */}
-            {(() => {
-              const items = [
-                user.isVerifiedStaff && { id: "sug", ic: "shield", color: "#3B82F6", title: "Verified SUG / Staff", detail: "Official verified SUG representative on CampusNetwork." },
-                perm.can_upload && { id: "rep", ic: "file", color: "#8B5CF6", title: t("profile.classRep"), detail: "Authorized to upload course PDFs to the Library." },
-                user.emailVerified
-                  ? { id: "email", ic: "check", color: "#10B981", title: "Email Verified", detail: user.email }
-                  : { id: "email", ic: "mail", color: "#F59E0B", title: "Email Unverified", detail: `${user.email} — Tap Verify Now to confirm your email.`, action: () => setEmailModalOpen(true), actionLabel: "Verify Now" },
-                user.avatarUrl && { id: "photo", ic: "trash", color: "#EF4444", title: "Remove Profile Photo", detail: "Switch back to your initials avatar.", action: handleRemoveAvatar, actionLabel: "Remove Photo" },
-              ].filter(Boolean);
-              const selectedBadge = items.find((b) => b.id === activeBadge) || null;
-              return (
-                <div style={{ marginTop: 12 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    {items.map((b) => {
-                      const on = activeBadge === b.id;
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => setActiveBadge(on ? null : b.id)}
-                          aria-label={b.title}
-                          title={b.title}
-                          style={{
-                            width: 38, height: 38, borderRadius: "50%",
-                            display: "inline-flex", alignItems: "center", justifyContent: "center",
-                            background: on ? b.color : "var(--surfH)",
-                            color: on ? "#fff" : b.color,
-                            border: `1.5px solid ${on ? b.color : "var(--brdS)"}`,
-                            transition: "all .15s ease",
-                          }}
-                        >
-                          <Ic n={b.ic} s={16} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {selectedBadge && (
-                    <div className="fu" style={{
-                      marginTop: 10, padding: "10px 14px", borderRadius: 12,
-                      background: "var(--surfH)", border: "1px solid var(--brdS)",
-                      display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap",
-                      maxWidth: 420,
-                    }}>
-                      <div style={{ fontSize: 13 }}>
-                        <strong style={{ display: "block", color: "var(--txt)" }}>{selectedBadge.title}</strong>
-                        <span style={{ color: "var(--mut)" }}>{selectedBadge.detail}</span>
-                      </div>
-                      {selectedBadge.action && (
-                        <button
-                          type="button"
-                          className="btn btn-pri"
-                          style={{ height: 32, minHeight: 32, padding: "0 12px", fontSize: 12 }}
-                          onClick={() => { setActiveBadge(null); selectedBadge.action(); }}
-                          disabled={avatarBusy}
-                        >
-                          {selectedBadge.actionLabel}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      </section>
-
       <div className="pf-grid">
         <div className="pf-main">
-          {/* 4-column Stats including clickable Followers & Following */}
-          <div className="pf-stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
-            <button type="button" className="raised pf-stat fu" style={{ textAlign: "left", color: "var(--txt)" }} onClick={() => openSocialModal("followers")}>
-              <strong>{user.followers ?? 0}</strong><span>Followers</span>
-            </button>
-            <button type="button" className="raised pf-stat fu" style={{ textAlign: "left", color: "var(--txt)" }} onClick={() => openSocialModal("following")}>
-              <strong>{user.following ?? 0}</strong><span>Following</span>
-            </button>
-            <div className="raised pf-stat fu"><strong>{user.questions ?? 0}</strong><span>{t("profile.questionsPosted")}</span></div>
-            <div className="raised pf-stat fu"><strong>{user.answers ?? 0}</strong><span>{t("profile.answersGiven")}</span></div>
-          </div>
-
-          <div className="raised pf-panel">
-            <div className="pf-tabs" role="tablist" aria-label={t("profile.sections")}>
-              {TABS.map((id) => (
-                <button key={id} type="button" role="tab" id={`pf-tab-${id}`} aria-selected={tab === id} aria-controls="pf-panel" className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{tabLabel[id]}</button>
-              ))}
+          {/* ── NOAH THOMPSON INSPIRED PROFILE HERO + 4-STAT CARD ── */}
+          <section className="pf-noah raised fu" aria-label="Profile overview">
+            {/* Soft rounded campus banner */}
+            <div className="pf-noah-banner" style={{ background: uni.gradient }}>
+              <span className="pf-noah-campus">
+                <Ic n="cap" s={13} />
+                {uni.shortName}
+              </span>
+              <button
+                type="button"
+                className="pf-noah-topbtn"
+                onClick={() => openSection("settings")}
+                title="Edit Profile"
+              >
+                <span>Edit</span>
+                <Ic n="edit" s={13} />
+              </button>
             </div>
 
-            <div id="pf-panel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`} className="pf-tabbody">
+            {/* Overlapping circular avatar with subtle gradient halo */}
+            <div className="pf-noah-av-wrap">
+              <div className="pf-noah-av-ring">
+                <div className="pf-noah-av-inner">
+                  <UserAvatar src={user.avatarUrl} av={user.av} bg={user.bg} size={88} border="none" />
+                </div>
+                <button
+                  type="button"
+                  className="pf-noah-cam"
+                  onClick={() => avatarInput.current?.click()}
+                  disabled={avatarBusy}
+                  aria-label="Upload profile picture"
+                  title="Change profile picture"
+                >
+                  <Ic n="camera" s={14} />
+                </button>
+                <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleAvatarPick(f);
+                  e.target.value = "";
+                }} />
+              </div>
+            </div>
+
+            {/* Centered Identity Copy */}
+            <div className="pf-noah-body">
+              <div className="pf-noah-hello">
+                <Ic n="cap" s={14} c="var(--accent)" />
+                <span>{t("profile.hello", { name: first })}</span>
+              </div>
+              <h1 className="pf-noah-name">
+                <span>{user.name}</span>
+                {user.isVerifiedStudent && <VerifiedBadge size={19} />}
+                {user.isVerifiedStaff && <Ic n="shield" s={17} c="#3B82F6" />}
+              </h1>
+              <p className="pf-noah-sub">{subtitle || t("profile.helloSub")}</p>
+              {user.bio && <p className="pf-noah-bio">{user.bio}</p>}
+
+              {/* Interactive status badge popover when an icon below is tapped */}
+              {selectedBadge && (
+                <div className="pf-noah-note fu">
+                  <div>
+                    <strong>{selectedBadge.title}</strong>
+                    <span>{selectedBadge.detail}</span>
+                  </div>
+                  {selectedBadge.action && (
+                    <button
+                      type="button"
+                      className="btn btn-pri"
+                      style={{ height: 32, minHeight: 32, padding: "0 12px", fontSize: 12 }}
+                      onClick={() => { setActiveBadge(null); selectedBadge.action(); }}
+                      disabled={avatarBusy}
+                    >
+                      {selectedBadge.actionLabel}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Recessed Rounded 4-Metric Stats Strip (Noah Thompson Style) */}
+              <div className="pf-noah-stats" role="group" aria-label="Profile statistics">
+                <button type="button" className="pf-noah-stat" onClick={() => openSocialModal("followers")}>
+                  <strong>{compactNum(user.followers)}</strong>
+                  <span>Followers</span>
+                </button>
+                <button type="button" className="pf-noah-stat" onClick={() => openSocialModal("following")}>
+                  <strong>{compactNum(user.following)}</strong>
+                  <span>Following</span>
+                </button>
+                <button type="button" className="pf-noah-stat" onClick={() => openSection("questions")}>
+                  <strong>{compactNum(user.questions)}</strong>
+                  <span>Questions</span>
+                </button>
+                <div className="pf-noah-stat pf-noah-stat--static">
+                  <strong>{compactNum(user.answers)}</strong>
+                  <span>Answers</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Icon Strip (Status & Quick Badges — Noah Thompson bottom row) */}
+            {statusBadges.length > 0 && (
+              <div className="pf-noah-foot">
+                {statusBadges.map((b) => {
+                  const on = activeBadge === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`pf-noah-footbtn${on ? " on" : ""}`}
+                      onClick={() => setActiveBadge(on ? null : b.id)}
+                      aria-label={b.title}
+                      title={b.title}
+                      style={{ color: on ? "#fff" : b.color, background: on ? b.color : undefined }}
+                    >
+                      <Ic n={b.ic} s={16} />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* ── IMAGE #2 STACKED MENU CARDS (Communities, Questions, Saved, Uploads, Verification, Settings) ── */}
+          {!tab ? (
+            <nav className="pf-menu-list fu" aria-label={t("profile.sections")}>
+              {menuSections.map((sec) => (
+                <button
+                  key={sec.id}
+                  type="button"
+                  className="pf-menu-item"
+                  onClick={() => openSection(sec.id)}
+                >
+                  <span className="pf-menu-label">{sec.label}</span>
+                  <span className="pf-menu-right">
+                    {sec.badge && (
+                      <span className={`pf-menu-badge${sec.badgeTone ? ` pf-menu-badge--${sec.badgeTone}` : ""}`}>
+                        {sec.badge}
+                      </span>
+                    )}
+                    <Ic n="arrow" s={17} c="var(--mut)" />
+                  </span>
+                </button>
+              ))}
+            </nav>
+          ) : (
+            <div className="raised pf-panel fu">
+              <div className="pf-detail-head">
+                <button type="button" className="pf-detail-back" onClick={() => openSection(null)}>
+                  <Ic n="arrowL" s={17} />
+                  <span>Back</span>
+                </button>
+                <h2>{tabLabel[tab]}</h2>
+              </div>
+
+              <div id="pf-panel" className="pf-tabbody">
               {(tab === "communities" || tab === "questions" || tab === "saved" || tab === "uploads") && loading && [1, 2, 3].map((i) => (
                 <div key={i} className="pf-row"><Skel h={16} w="65%" mb={8} /><Skel h={12} w="35%" mb={0} /></div>
               ))}
@@ -798,6 +866,7 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
               )}
             </div>
           </div>
+          )}
         </div>
 
         <aside className="pf-side">

@@ -1069,3 +1069,373 @@ button,a,[role="button"]{
 .mob-drawer,.chat-body,.chat-side-list,.cat-drop-inner,.paper-content{
   -webkit-overflow-scrolling:touch;
 }
+
+/* ───────── Website Profile Redesign (Noah Thompson Hero + Stacked Settings Cards) ───────── */
+.pf-noah{
+  padding:10px 10px 14px;
+  border-radius:28px;
+  margin-bottom:18px;
+  overflow:hidden;
+}
+.pf-noah-banner{
+  position:relative;
+  height:124px;
+  border-radius:20px;
+  overflow:hidden;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  padding:12px;
+}
+.pf-noah-banner::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(circle at 24% 30%, rgba(255,255,255,.32) 0%, transparent 55%),
+    radial-gradient(circle at 76% 68%, rgba(255,255,255,.22) 0%, transparent 52%),
+    linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(2,8,23,.18) 100%);
+  pointer-events:none;
+}
+.pf-noah-campus{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 12px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.3px;
+  color:#fff;
+  background:rgba(15,23,42,.34);
+  border:1px solid rgba(255,255,255,.26);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.pf-noah-topbtn{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  height:36px;
+  padding:0 15px;
+  border-radius:999px;
+  background:rgba(255,255,255,.94);
+  color:#0F172A;
+  font-size:13px;
+  font-weight:700;
+  border:1px solid rgba(255,255,255,.8);
+  box-shadow:0 6px 18px rgba(2,8,23,.18);
+  cursor:pointer;
+  font-family:inherit;
+  transition:transform .16s var(--ease-liquid),box-shadow .16s ease,background-color .16s ease;
+}
+.pf-noah-topbtn:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(2,8,23,.24)}
+.pf-noah-topbtn:active{transform:scale(.96)}
+.dark .pf-noah-topbtn{
+  background:rgba(18,18,22,.88);
+  color:#F8FAFC;
+  border-color:rgba(255,255,255,.16);
+}
+
+.pf-noah-av-wrap{
+  display:flex;
+  justify-content:center;
+  margin-top:-50px;
+  position:relative;
+  z-index:2;
+}
+.pf-noah-av-ring{
+  position:relative;
+  padding:3.5px;
+  border-radius:50%;
+  background:conic-gradient(from 140deg, var(--accent), #34D399, #F59E0B, #EC4899, var(--accent));
+  box-shadow:0 0 0 4px var(--surf), 0 12px 26px -8px rgba(2,8,23,.28);
+}
+.pf-noah-av-inner{
+  border-radius:50%;
+  padding:2.5px;
+  background:var(--surf);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.pf-noah-cam{
+  position:absolute;
+  right:-2px;
+  bottom:-2px;
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  background:var(--accent);
+  color:#fff;
+  border:2.5px solid var(--surf);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:var(--sh-1);
+  cursor:pointer;
+  transition:transform .16s var(--ease-liquid);
+}
+.pf-noah-cam:hover{transform:scale(1.06)}
+.pf-noah-cam:active{transform:scale(.94)}
+
+.pf-noah-body{
+  padding:14px 12px 4px;
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+.pf-noah-hello{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 12px;
+  border-radius:999px;
+  background:var(--surfH);
+  border:1px solid var(--brd);
+  color:var(--mut);
+  font-size:12px;
+  font-weight:700;
+  margin-bottom:8px;
+}
+.pf-noah-name{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:clamp(21px,3vw,26px);
+  font-weight:800;
+  letter-spacing:-.02em;
+  line-height:1.2;
+  color:var(--txt);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  flex-wrap:wrap;
+}
+.pf-noah-sub{
+  font-size:13.5px;
+  color:var(--mut);
+  margin-top:5px;
+  max-width:460px;
+  line-height:1.45;
+}
+.pf-noah-bio{
+  font-size:13.5px;
+  color:var(--mut);
+  margin-top:6px;
+  max-width:440px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.pf-noah-note{
+  margin-top:12px;
+  padding:10px 14px;
+  border-radius:14px;
+  background:var(--surfH);
+  border:1px solid var(--brdS);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  text-align:left;
+  width:100%;
+  max-width:440px;
+  font-size:12.5px;
+}
+.pf-noah-note strong{display:block;color:var(--txt)}
+.pf-noah-note span{color:var(--mut)}
+
+.pf-noah-stats{
+  width:100%;
+  margin-top:18px;
+  padding:15px 6px;
+  border-radius:20px;
+  background:var(--surfH);
+  border:1px solid var(--brd);
+  box-shadow:var(--sh-in);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center;
+}
+.pf-noah-stat{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  padding:6px 4px;
+  border:0;
+  background:transparent;
+  color:var(--txt);
+  font-family:inherit;
+  cursor:pointer;
+  border-radius:12px;
+  transition:background-color .15s ease,transform .15s var(--ease-liquid);
+}
+.pf-noah-stat:not(:first-child)::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:18%;
+  bottom:18%;
+  width:1px;
+  background:var(--brd);
+}
+.pf-noah-stat:not(.pf-noah-stat--static):hover{background:var(--surf)}
+.pf-noah-stat:not(.pf-noah-stat--static):active{transform:scale(.96)}
+.pf-noah-stat--static{cursor:default}
+.pf-noah-stat strong{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:clamp(18px,2.8vw,22px);
+  font-weight:800;
+  line-height:1.15;
+  font-variant-numeric:tabular-nums;
+  color:var(--txt);
+}
+.pf-noah-stat span{
+  font-size:12px;
+  font-weight:600;
+  color:var(--mut);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:100%;
+}
+
+.pf-noah-foot{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid var(--brd);
+}
+.pf-noah-footbtn{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:var(--surfH);
+  border:1px solid var(--brd);
+  cursor:pointer;
+  transition:transform .15s var(--ease-liquid),background-color .15s ease,box-shadow .15s ease;
+}
+.pf-noah-footbtn:hover{transform:translateY(-1px);box-shadow:var(--sh-1)}
+.pf-noah-footbtn:active{transform:scale(.94)}
+
+/* Stacked Settings-Style Section Menu (Image #2) */
+.pf-menu-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.pf-menu-item{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:16px 18px;
+  min-height:56px;
+  border-radius:16px;
+  background:var(--surf);
+  border:1px solid var(--brd);
+  box-shadow:var(--sh-1);
+  color:var(--txt);
+  font-family:inherit;
+  text-align:left;
+  cursor:pointer;
+  transition:transform .16s var(--ease-liquid),box-shadow .18s ease,background-color .16s ease,border-color .16s ease;
+}
+.pf-menu-item:hover{
+  transform:translateY(-1px);
+  box-shadow:var(--sh-2);
+  border-color:var(--brdS);
+}
+.pf-menu-item:active{
+  transform:scale(.99);
+  box-shadow:var(--sh-press);
+}
+.pf-menu-label{
+  font-size:15px;
+  font-weight:600;
+  color:var(--txt);
+  letter-spacing:-.01em;
+}
+.pf-menu-right{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+}
+.pf-menu-item svg{
+  transition:transform .16s var(--ease-liquid);
+}
+.pf-menu-item:hover svg{
+  transform:translateX(2px);
+}
+.pf-menu-badge{
+  padding:3px 10px;
+  border-radius:999px;
+  font-size:11.5px;
+  font-weight:700;
+  background:var(--surfH);
+  color:var(--mut);
+}
+.pf-menu-badge--ok{
+  background:rgba(16,185,129,.14);
+  color:#059669;
+}
+.pf-menu-badge--warn{
+  background:rgba(245,158,11,.15);
+  color:#D97706;
+}
+
+.pf-detail-head{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 12px 14px;
+  margin-bottom:6px;
+  border-bottom:1px solid var(--brd);
+}
+.pf-detail-head h2{
+  font-size:17px;
+  font-weight:800;
+  color:var(--txt);
+}
+.pf-detail-back{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  height:36px;
+  padding:0 13px 0 10px;
+  border-radius:999px;
+  background:var(--surfH);
+  border:1px solid var(--brd);
+  color:var(--txt);
+  font-size:13px;
+  font-weight:700;
+  font-family:inherit;
+  cursor:pointer;
+  transition:transform .15s var(--ease-liquid),background-color .15s ease;
+}
+.pf-detail-back:hover{background:var(--surfA)}
+.pf-detail-back:active{transform:scale(.96)}
+
+@media(max-width:440px){
+  .pf-noah-stats{
+    padding:13px 4px;
+  }
+  .pf-noah-stat strong{font-size:17px}
+  .pf-noah-stat span{font-size:11px}
+}
