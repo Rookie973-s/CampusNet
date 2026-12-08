@@ -195,7 +195,7 @@ export default function App() {
   );
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", display: "flex", flexDirection: "column" }}>
       <GlobalStyle />
       <ToastContainer toasts={toasts} />
       {!isHome && !chromeless && page !== "chats" && (

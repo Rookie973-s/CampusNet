@@ -2,9 +2,9 @@ const GlobalStyle = () => (
   <style>{`
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Orbitron:wght@700&family=Montserrat:wght@700;800&display=swap');
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent;max-width:100%;overflow-x:clip}
-    body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6;max-width:100%;overflow-x:clip;transition:background .25s,color .25s}
-    #root{max-width:100%;overflow-x:clip}
+    html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+    body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;transition:background .25s,color .25s}
+    #root{width:100%;max-width:100%;overflow-x:hidden}
     h1,h2,h3,h4,h5{font-family:'Playfair Display',serif;line-height:1.3}
     a{text-decoration:none;color:inherit;cursor:pointer}
     button{cursor:pointer;background:none;border:none;font-family:inherit}
@@ -175,9 +175,9 @@ const GlobalStyle = () => (
     .modal-x{position:absolute;top:12px;right:12px;z-index:5;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surfH);border:1px solid var(--brdS);color:var(--txt);box-shadow:var(--sh-1);transition:transform .15s var(--ease-liquid),background .15s}
     .modal-x:hover{background:var(--surfA)}
     .modal-x:active{transform:scale(.92);box-shadow:var(--sh-press)}
-    @media(max-width:500px){
-      .modal{border-radius:16px 16px 0 0}
-      .overlay:not(.auth-modal-overlay){align-items:flex-end;padding:0}
+    @media(max-width:560px){
+      .overlay:not(.auth-modal-overlay){align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+      .modal{border-radius:24px;width:100%;max-width:min(460px,calc(100vw - 28px));max-height:calc(100dvh - 36px)}
     }
 
     

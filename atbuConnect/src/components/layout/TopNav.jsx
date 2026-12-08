@@ -49,11 +49,9 @@ export default function TopNav({
   }, [variant, notifOpen, userOpen, drawerOpen]);
 
   useEffect(() => {
-    const close = (e) => { if (wrap.current && !wrap.current.contains(e.target)) { setNotifOpen(false); setUserOpen(false); } };
     const esc = (e) => { if (e.key === "Escape") { setNotifOpen(false); setUserOpen(false); } };
-    document.addEventListener("mousedown", close);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+    return () => { document.removeEventListener("keydown", esc); };
   }, []);
 
   const go = (item) => {
@@ -143,6 +141,7 @@ export default function TopNav({
                   onOpenNotifs={() => { setUserOpen(false); setNotifOpen(true); }}
                   onNavigate={(dest) => { onNav(dest); setUserOpen(false); }}
                   onLogout={() => { onLogout(); setUserOpen(false); }}
+                  onClose={() => setUserOpen(false)}
                 />
               )}
             </div>

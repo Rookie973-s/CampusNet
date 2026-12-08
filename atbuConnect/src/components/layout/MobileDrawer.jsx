@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import T from '../../tokens';
 import Ic from '../Ic';
@@ -68,7 +69,7 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
 
   const subtitle = [user?.username ? `@${user.username}` : null, user?.dept, user?.level].filter(Boolean).join(" · ");
 
-  return (
+  const drawer = (
     <div className="mob-drawer-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="mob-drawer" role="dialog" aria-modal="true" aria-label="Menu">
         {/* Drawer header */}
@@ -187,6 +188,8 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(drawer, document.body) : drawer;
 }
 
 export { HamburgerIcon, MobileDrawer };
