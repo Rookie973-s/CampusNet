@@ -146,6 +146,38 @@ class SecurityAndPaymentsTests(TestCase):
         self.assertEqual(ok2.status_code, 200)
         self.assertEqual(AuditLog.objects.filter(action="payment.fulfilled").count(), 1)
 
+    @override_settings(
+        PAYSTACK_SECRET_KEY="sk_live_dummy_secret",
+        PAYSTACK_WEBHOOK_SECRET="whsec_live_dummy_signing_secret",
+    )
+    def test_webhook_accepts_v2_whsec_signing_secret(self):
+        tx = PaymentTransaction.objects.create(
+            user=self.user,
+            purpose=PaymentTransaction.Purpose.AD_CAMPAIGN,
+            campaign=self.camp,
+            amount_ngn=Decimal("1500.00"),
+            reference="CN-AD-WHSEC1",
+            status=PaymentTransaction.Status.PENDING,
+        )
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {
+                "reference": tx.reference,
+                "amount": 150000,
+                "customer": {"email": self.user.email},
+            },
+        }).encode("utf-8")
+        whsec_sig = hmac.new(b"whsec_live_dummy_signing_secret", payload, hashlib.sha512).hexdigest()
+        res = self.client.post(
+            "/api/payments/paystack/webhook/",
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=whsec_sig,
+        )
+        self.assertEqual(res.status_code, 200)
+        tx.refresh_from_db()
+        self.assertEqual(tx.status, PaymentTransaction.Status.PAID)
+
     def test_idor_blocked_on_other_users_campaign_and_payment_verify(self):
         tx = PaymentTransaction.objects.create(
             user=self.user,

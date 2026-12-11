@@ -121,8 +121,20 @@ class PaystackGateway:
         return (getattr(settings, "PAYSTACK_SECRET_KEY", "") or "").strip()
 
     @property
+    def webhook_secret(self) -> str:
+        return (getattr(settings, "PAYSTACK_WEBHOOK_SECRET", "") or "").strip()
+
+    @property
     def preferred_bank(self) -> str:
         return (getattr(settings, "PAYSTACK_PREFERRED_BANK", "") or "wema-bank").strip()
+
+    def _callback_url(self, purpose: str) -> str:
+        base = (getattr(settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+        if not base or (not getattr(settings, "DEBUG", False) and "localhost" in base):
+            base = "https://campusnetwork.com.ng"
+        if purpose == "student_verification":
+            return f"{base}/profile"
+        return f"{base}/ads"
 
     def is_enabled(self) -> bool:
         return bool(self.secret_key)
@@ -265,6 +277,7 @@ class PaystackGateway:
             "amount": int(amount_ngn * 100),  # kobo
             "currency": "NGN",
             "reference": ref,
+            "callback_url": self._callback_url(purpose),
             "channels": ["bank_transfer", "card", "bank"],
             "metadata": {
                 "purpose": purpose,
@@ -273,6 +286,15 @@ class PaystackGateway:
             },
         })
         checkout_url = (init_res.get("data") or {}).get("authorization_url", "")
+        if not checkout_url and not dva.get("account_number"):
+            err_msg = init_res.get("message") or "Could not initialize Paystack checkout. Please try again."
+            logger.warning("Paystack live init failed (ref=%s): %s", ref, err_msg)
+            return PaymentInitResult(
+                enabled=False,
+                status="error",
+                amount_ngn=str(amount_ngn),
+                message=err_msg,
+            )
 
         tx = PaymentTransaction.objects.create(
             user=user,
@@ -318,10 +340,18 @@ class PaystackGateway:
         )
 
     def verify_signature(self, raw_body: bytes, signature: str) -> bool:
-        if not self.secret_key or not signature:
+        sig = (signature or "").strip()
+        if not sig:
             return False
-        expected = hmac.new(self.secret_key.encode("utf-8"), raw_body, hashlib.sha512).hexdigest()
-        return hmac.compare_digest(expected, signature.strip())
+        # Support both Paystack v2 Webhook Signing Secret (whsec_...) and Legacy Secret Key (sk_live_.../sk_test_...)
+        candidate_keys = [k for k in (self.webhook_secret, self.secret_key) if k]
+        if not candidate_keys:
+            return False
+        for key in candidate_keys:
+            expected = hmac.new(key.encode("utf-8"), raw_body, hashlib.sha512).hexdigest()
+            if hmac.compare_digest(expected, sig):
+                return True
+        return False
 
     def verify_reference(self, reference: str) -> dict:
         if not self.is_enabled():

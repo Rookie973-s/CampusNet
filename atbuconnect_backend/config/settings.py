@@ -223,6 +223,7 @@ VERIFIED_COMMENT_BOOST = env.float("VERIFIED_COMMENT_BOOST", default=1.5)
 # ── Advertising & Paystack Gateway (DVA Bank Transfer + Webhooks) ─────────────
 AD_PAYMENTS_ENABLED = env.bool("AD_PAYMENTS_ENABLED", default=True)
 PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
+PAYSTACK_WEBHOOK_SECRET = env("PAYSTACK_WEBHOOK_SECRET", default="")
 PAYSTACK_PREFERRED_BANK = env("PAYSTACK_PREFERRED_BANK", default="wema-bank")
 
 # ── Throttling (sensitive endpoints) ──────────────────────────────────────────
