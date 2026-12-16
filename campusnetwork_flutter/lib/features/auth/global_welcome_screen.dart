@@ -455,7 +455,13 @@ class _StageAvatarHero extends StatelessWidget {
             Positioned(
               top: 18,
               right: 16,
-              child: _FloatChip(label: '👋 Bauchi Campuses', bg: surface, textColor: txt),
+              child: _FloatChip(
+                icon: Icons.school_rounded,
+                iconColor: const Color(0xFFF97316),
+                label: 'Bauchi Campuses',
+                bg: surface,
+                textColor: txt,
+              ),
             ),
           ],
         ),
@@ -495,7 +501,13 @@ class _StageAvatarHero extends StatelessWidget {
             Positioned(
               top: 52,
               right: 6,
-              child: _FloatChip(label: '“Uploaded to Library! 🔥”', bg: surface, textColor: txt),
+              child: _FloatChip(
+                icon: Icons.check_circle_rounded,
+                iconColor: const Color(0xFF2563EB),
+                label: '“Uploaded to Library!”',
+                bg: surface,
+                textColor: txt,
+              ),
             ),
             Positioned(
               bottom: 18,
@@ -566,12 +578,24 @@ class _StageAvatarHero extends StatelessWidget {
           Positioned(
             top: 16,
             left: 10,
-            child: _FloatChip(label: '📄 Course PDFs', bg: surface, textColor: txt),
+            child: _FloatChip(
+              icon: Icons.description_rounded,
+              iconColor: const Color(0xFF16A34A),
+              label: 'Course PDFs',
+              bg: surface,
+              textColor: txt,
+            ),
           ),
           Positioned(
             bottom: 16,
             right: 10,
-            child: _FloatChip(label: '✓ Verified ID', bg: surface, textColor: txt),
+            child: _FloatChip(
+              icon: Icons.verified_rounded,
+              iconColor: const Color(0xFF16A34A),
+              label: 'Verified ID',
+              bg: surface,
+              textColor: txt,
+            ),
           ),
         ],
       ),
@@ -580,10 +604,18 @@ class _StageAvatarHero extends StatelessWidget {
 }
 
 class _FloatChip extends StatelessWidget {
-  const _FloatChip({required this.label, required this.bg, required this.textColor});
+  const _FloatChip({
+    required this.label,
+    required this.bg,
+    required this.textColor,
+    this.icon,
+    this.iconColor,
+  });
   final String label;
   final Color bg;
   final Color textColor;
+  final IconData? icon;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -596,7 +628,16 @@ class _FloatChip extends StatelessWidget {
           BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 6)),
         ],
       ),
-      child: Text(label, style: TextStyle(color: textColor, fontWeight: FontWeight.w800, fontSize: 11.5)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: iconColor ?? textColor),
+            const SizedBox(width: 5),
+          ],
+          Text(label, style: TextStyle(color: textColor, fontWeight: FontWeight.w800, fontSize: 11.5)),
+        ],
+      ),
     );
   }
 }

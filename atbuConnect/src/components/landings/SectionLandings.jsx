@@ -56,27 +56,27 @@ const SUG_SLIDES = [
     headline: "Meet your SUG",
     sub: "Know the Students' Union Government officials who represent your campus.",
     bubbles: [
-      { av: SCENE_AVATARS.sug, name: "SUG President", msg: "Welcome! Our office is open to every student.", badge: "❤️ 12", align: "left" },
-      { av: SCENE_AVATARS.female, name: "Amina · 300L", msg: "When is the portal closing for course reg?", badge: "", align: "right" },
-      { av: SCENE_AVATARS.glasses, name: "Welfare Officer", msg: "Extended till Friday — check the notice board!", badge: "👍 8", align: "left" },
+      { av: SCENE_AVATARS.sug, name: "SUG President", msg: "Welcome! Our office is open to every student.", badgeIcon: "heart", badgeColor: "#E11D48", badgeText: "12", align: "left" },
+      { av: SCENE_AVATARS.female, name: "Amina · 300L", msg: "When is the portal closing for course reg?", badgeIcon: "", badgeText: "", align: "right" },
+      { av: SCENE_AVATARS.glasses, name: "Welfare Officer", msg: "Extended till Friday — check the notice board!", badgeIcon: "check", badgeColor: "#059669", badgeText: "8", align: "left" },
     ],
   },
   {
     headline: "Swipe through your representatives",
     sub: "Browse cards, check roles and ratings, tap any card for full details.",
     bubbles: [
-      { av: SCENE_AVATARS.sug, name: "Faculty Rep", msg: "Verified SUG badge on every official profile.", badge: "⭐ 4.9", align: "left" },
-      { av: SCENE_AVATARS.wave, name: "Ibrahim · 200L", msg: "Love how easy it is to find our faculty rep!", badge: "", align: "right" },
-      { av: SCENE_AVATARS.female, name: "Director of Academics", msg: "Swipe left/right or tap to view our full office bio.", badge: "🔥 5", align: "left" },
+      { av: SCENE_AVATARS.sug, name: "Faculty Rep", msg: "Verified SUG badge on every official profile.", badgeIcon: "star", badgeColor: "#D97706", badgeText: "4.9", align: "left" },
+      { av: SCENE_AVATARS.wave, name: "Ibrahim · 200L", msg: "Love how easy it is to find our faculty rep!", badgeIcon: "", badgeText: "", align: "right" },
+      { av: SCENE_AVATARS.female, name: "Director of Academics", msg: "Swipe left/right or tap to view our full office bio.", badgeIcon: "shield", badgeColor: "#4F46E5", badgeText: "5", align: "left" },
     ],
   },
   {
     headline: "Rate and engage",
     sub: "Share your experience and reach the right office.",
     bubbles: [
-      { av: SCENE_AVATARS.glasses, name: "Student Voice", msg: "Rated 5 stars — resolved our hostel water issue fast!", badge: "⭐ 5.0", align: "left" },
-      { av: SCENE_AVATARS.sug, name: "PRO · SUG", msg: "Message any official directly inside Campus Network.", badge: "", align: "right" },
-      { av: SCENE_AVATARS.wave, name: "Direct Office Chat", msg: "Transparent feedback that keeps leadership accountable.", badge: "👍 14", align: "left" },
+      { av: SCENE_AVATARS.glasses, name: "Student Voice", msg: "Rated 5 stars — resolved our hostel water issue fast!", badgeIcon: "star", badgeColor: "#D97706", badgeText: "5.0", align: "left" },
+      { av: SCENE_AVATARS.sug, name: "PRO · SUG", msg: "Message any official directly inside Campus Network.", badgeIcon: "", badgeText: "", align: "right" },
+      { av: SCENE_AVATARS.wave, name: "Direct Office Chat", msg: "Transparent feedback that keeps leadership accountable.", badgeIcon: "check", badgeColor: "#059669", badgeText: "14", align: "left" },
     ],
   },
 ];
@@ -110,7 +110,12 @@ export function SugLanding({ onContinue }) {
                 <strong>{b.name}</strong>
                 <span>{b.msg}</span>
               </div>
-              {b.badge && <span className="land-chat-react">{b.badge}</span>}
+              {b.badgeIcon && (
+                <span className="land-chat-react">
+                  <Ic n={b.badgeIcon} s={12} c={b.badgeColor || "#9D174D"} stroke={2.4} />
+                  <span>{b.badgeText}</span>
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -256,30 +261,92 @@ export function LibraryLanding({ onContinue }) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   §9 COMMUNITIES LANDING — Soft gradient, group avatar, floating badges,
-   highlighted word, Skip + primary pill with arrow, pagination dots
+   §9 COMMUNITIES LANDING — 3 Interactive Swipeable Stages:
+   Soft gradient, group avatar, floating badges, highlighted word, Skip + Next/Explore pill, interactive dots
    ═══════════════════════════════════════════════════════════════════════════ */
-const COMM_BADGES = [
-  { label: "Tech", cls: "cb--1" },
-  { label: "Foodies", cls: "cb--2" },
-  { label: "Football Fans", cls: "cb--3" },
-  { label: "Study Groups", cls: "cb--4" },
+const COMM_SLIDES = [
+  {
+    key: "people",
+    before: "Find your ",
+    highlight: "people",
+    after: ".",
+    highlightBg: "#818CF8",
+    sub: "Join communities for tech, food, football and more — or start your own.",
+    avatar: SCENE_AVATARS.communityGroup,
+    badges: [
+      { label: "Tech", cls: "cb--1" },
+      { label: "Foodies", cls: "cb--2" },
+      { label: "Football Fans", cls: "cb--3" },
+      { label: "Study Groups", cls: "cb--4" },
+    ],
+  },
+  {
+    key: "share",
+    before: "Share & ",
+    highlight: "repost",
+    after: " updates.",
+    highlightBg: "#10B981",
+    sub: "Follow announcements from club leaders, repost key updates to the campus feed, and bookmark posts for later.",
+    avatar: SCENE_AVATARS.wave,
+    badges: [
+      { label: "Club Events", cls: "cb--1" },
+      { label: "Campus News", cls: "cb--2" },
+      { label: "Verified Clubs", cls: "cb--3" },
+      { label: "Live Discussions", cls: "cb--4" },
+    ],
+  },
+  {
+    key: "lead",
+    before: "Build your ",
+    highlight: "space",
+    after: ".",
+    highlightBg: "#F59E0B",
+    sub: "Create a public or private student community for your department, fellowship, or passion project.",
+    avatar: SCENE_AVATARS.glasses,
+    badges: [
+      { label: "Departments", cls: "cb--1" },
+      { label: "Startups", cls: "cb--2" },
+      { label: "Creators", cls: "cb--3" },
+      { label: "Mentorship", cls: "cb--4" },
+    ],
+  },
 ];
 
 export function CommunitiesLanding({ onContinue }) {
+  const [step, setStep] = useState(0);
+  const touchStartX = useRef(null);
+  const slide = COMM_SLIDES[step];
+  const isLast = step === COMM_SLIDES.length - 1;
+
+  const handleNext = () => {
+    if (isLast) onContinue();
+    else setStep((s) => s + 1);
+  };
+
   return (
     <section className="land-shell cn-page-enter" aria-label="Communities introduction">
-      <div className="land-comm-card">
-        <div className="land-comm-hero">
-          {COMM_BADGES.map((b) => (
+      <div
+        className="land-comm-card"
+        onTouchStart={(e) => { touchStartX.current = e.touches?.[0]?.clientX ?? null; }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current == null) return;
+          const dx = (e.changedTouches?.[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+          touchStartX.current = null;
+          if (Math.abs(dx) < 40) return;
+          if (dx < 0) handleNext();
+          else if (step > 0) setStep((s) => s - 1);
+        }}
+      >
+        <div className="land-comm-hero" key={`h-${slide.key}`}>
+          {slide.badges.map((b) => (
             <span key={b.label} className={`land-comm-badge ${b.cls}`}>
               {b.label}
             </span>
           ))}
           <div className="land-comm-avatar">
             <img
-              src={SCENE_AVATARS.communityGroup}
-              alt="Group of university students gathering around shared interests"
+              src={slide.avatar}
+              alt="University students gathering around shared interests"
               width={216}
               height={216}
               loading="eager"
@@ -288,27 +355,38 @@ export function CommunitiesLanding({ onContinue }) {
           </div>
         </div>
 
-        <div className="land-comm-copy">
+        <div className="land-comm-copy" key={`c-${slide.key}`}>
           <h1>
-            Find your <span className="land-comm-highlight">people</span>.
+            {slide.before}
+            <span className="land-comm-highlight" style={{ background: slide.highlightBg }}>
+              {slide.highlight}
+            </span>
+            {slide.after}
           </h1>
-          <p>
-            Join communities for tech, food, football and more — or start your own.
-          </p>
+          <p>{slide.sub}</p>
         </div>
 
-        <div className="land-dots" aria-hidden="true" style={{ justifyContent: "flex-start" }}>
-          <span className="land-dot on" style={{ background: "#1E1B4B" }} />
-          <span className="land-dot" />
-          <span className="land-dot" />
+        <div className="land-dots" role="tablist" aria-label="Communities tour slides" style={{ justifyContent: "flex-start" }}>
+          {COMM_SLIDES.map((s, i) => (
+            <button
+              key={s.key}
+              type="button"
+              role="tab"
+              aria-selected={i === step}
+              aria-label={`Slide ${i + 1}`}
+              className={`land-dot${i === step ? " on" : ""}`}
+              style={i === step ? { background: "currentColor" } : undefined}
+              onClick={() => setStep(i)}
+            />
+          ))}
         </div>
 
         <div className="land-comm-actions">
           <button type="button" className="land-comm-skip cn-press" onClick={onContinue}>
             Skip
           </button>
-          <button type="button" className="land-comm-primary cn-press" onClick={onContinue}>
-            <span>Explore communities</span>
+          <button type="button" className="land-comm-primary cn-press" onClick={handleNext}>
+            <span>{isLast ? "Explore communities" : "Next"}</span>
             <span className="land-comm-arrow" aria-hidden="true">
               <Ic n="arrow" s={16} c="#fff" />
             </span>

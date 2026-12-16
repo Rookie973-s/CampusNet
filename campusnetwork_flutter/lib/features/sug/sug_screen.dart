@@ -357,11 +357,11 @@ class _SugScreenState extends ConsumerState<SugScreen> {
                     alignment: Alignment.center,
                     clipBehavior: Clip.none,
                     children: [
-                      // Floating status badges around the stack
-                      const Positioned(top: 6, left: 22, child: _SugFloatEmoji('✨')),
-                      const Positioned(top: 10, right: 20, child: _SugFloatEmoji('🏛️')),
-                      const Positioned(bottom: 14, left: 24, child: _SugFloatEmoji('🔥')),
-                      const Positioned(bottom: 12, right: 24, child: _SugFloatEmoji('👍')),
+                      // Floating vector icon badges around the stack
+                      const Positioned(top: 6, left: 22, child: _SugFloatIcon(Icons.auto_awesome_rounded, Color(0xFFF59E0B))),
+                      const Positioned(top: 10, right: 20, child: _SugFloatIcon(Icons.account_balance_rounded, Color(0xFF3B82F6))),
+                      const Positioned(bottom: 14, left: 24, child: _SugFloatIcon(Icons.verified_rounded, Color(0xFF10B981))),
+                      const Positioned(bottom: 12, right: 24, child: _SugFloatIcon(Icons.star_rounded, Color(0xFF8B5CF6))),
 
                       for (final depth in [2, 1, 0])
                         if (depth == 0 || filtered.length > depth)
@@ -876,9 +876,10 @@ class _SugHeroCard extends StatelessWidget {
 }
 
 
-class _SugFloatEmoji extends StatelessWidget {
-  const _SugFloatEmoji(this.emoji);
-  final String emoji;
+class _SugFloatIcon extends StatelessWidget {
+  const _SugFloatIcon(this.icon, this.color);
+  final IconData icon;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -896,7 +897,7 @@ class _SugFloatEmoji extends StatelessWidget {
           ],
         ),
         alignment: Alignment.center,
-        child: Text(emoji, style: const TextStyle(fontSize: 16)),
+        child: Icon(icon, size: 17, color: color),
       ),
     );
   }

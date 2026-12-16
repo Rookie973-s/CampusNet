@@ -1,6 +1,6 @@
 import cenetLogo from '../images/cenet-logo.png';
 
-/** CampusNetwork (Cenet) official transparent C-graduation-cap logo, responsive across all pages. */
+/** CampusNetwork (Cenet) official transparent chat-bubble & graduation-cap logo, responsive across all pages. */
 export default function BrandMark({ size = 40, bare = true, className = "", style = {} }) {
   return (
     <img

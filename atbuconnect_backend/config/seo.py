@@ -26,7 +26,7 @@ from departments.tenancy import UNIVERSITY_CATALOG, normalize_university
 from questions.models import Answer, Question
 
 SITE_ORIGIN = "https://campusnetwork.com.ng"
-DEFAULT_OG_IMAGE = f"{SITE_ORIGIN}/cenet-logo.png"
+DEFAULT_OG_IMAGE = f"{SITE_ORIGIN}/og-image.png"
 
 _UNI_META = {u["code"]: u for u in UNIVERSITY_CATALOG}
 _HTML_TAG_RE = re.compile(r"<[^>]+>")

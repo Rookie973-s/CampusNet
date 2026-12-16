@@ -47,7 +47,9 @@ function StageAvatarScene({ stage }) {
             decoding="async"
           />
         </div>
-        <span className="onb-float-pill onb-float-pill--tr">👋 Bauchi Campuses</span>
+        <span className="onb-float-pill onb-float-pill--tr">
+          <Ic n="cap" s={14} c="#F97316" /> Bauchi Campuses
+        </span>
       </div>
     );
   }
@@ -56,7 +58,7 @@ function StageAvatarScene({ stage }) {
       <div className="onb-scene onb-scene--arch">
         <div className="onb-shape onb-shape--arch" style={{ background: stage.backdrop }} />
         <div className="onb-bubble onb-bubble--1">“Anyone got MTH201 past questions?”</div>
-        <div className="onb-bubble onb-bubble--2">“Just uploaded to Library! 🔥”</div>
+        <div className="onb-bubble onb-bubble--2">“Just uploaded to Library!”</div>
         <div className="onb-cluster">
           <img
             className="onb-cluster-av onb-cluster-av--left"
@@ -102,8 +104,12 @@ function StageAvatarScene({ stage }) {
           decoding="async"
         />
       </div>
-      <span className="onb-float-pill onb-float-pill--tl">📄 Course PDFs</span>
-      <span className="onb-float-pill onb-float-pill--br">✓ Verified ID</span>
+      <span className="onb-float-pill onb-float-pill--tl">
+        <Ic n="file" s={14} c="#16A34A" /> Course PDFs
+      </span>
+      <span className="onb-float-pill onb-float-pill--br">
+        <Ic n="check" s={14} c="#16A34A" /> Verified ID
+      </span>
     </div>
   );
 }

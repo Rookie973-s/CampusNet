@@ -33,7 +33,7 @@ export default function HeaderSearch({ onPick, onPickUser }) {
 
   return (
     <div className="hs">
-      <button type="button" className="tn-ib hs-toggle" aria-label={t("nav.search")} aria-expanded={open}
+      <button type="button" className="tn-ib hs-toggle cn-press" aria-label={t("nav.search")} aria-expanded={open}
         onClick={() => { setOpen((o) => !o); setTimeout(() => input.current?.focus(), 30); }}>
         <Ic n="search" s={17} />
       </button>
@@ -52,7 +52,7 @@ export default function HeaderSearch({ onPick, onPickUser }) {
           aria-label={t("nav.search")}
         />
         {open && (
-          <button type="button" className="hs-close" aria-label="Close search" onMouseDown={(e) => { e.preventDefault(); closeAll(); }}>
+          <button type="button" className="hs-close cn-press" aria-label="Close search" onMouseDown={(e) => { e.preventDefault(); closeAll(); }}>
             <Ic n="x" s={15} />
           </button>
         )}

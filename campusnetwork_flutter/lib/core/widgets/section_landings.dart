@@ -47,13 +47,17 @@ class _ChatBubbleData {
     required this.avatar,
     required this.name,
     required this.msg,
-    this.badge,
+    this.badgeIcon,
+    this.badgeColor,
+    this.badgeText,
     this.alignRight = false,
   });
   final String avatar;
   final String name;
   final String msg;
-  final String? badge;
+  final IconData? badgeIcon;
+  final Color? badgeColor;
+  final String? badgeText;
   final bool alignRight;
 }
 
@@ -66,7 +70,9 @@ const _sugSlides = [
         avatar: CnSceneAvatars.sug,
         name: 'SUG President',
         msg: 'Welcome! Our office is open to every student.',
-        badge: '❤️ 12',
+        badgeIcon: Icons.favorite_rounded,
+        badgeColor: Color(0xFFE11D48),
+        badgeText: '12',
       ),
       _ChatBubbleData(
         avatar: CnSceneAvatars.female,
@@ -78,7 +84,9 @@ const _sugSlides = [
         avatar: CnSceneAvatars.glasses,
         name: 'Welfare Officer',
         msg: 'Extended till Friday — check the notice board!',
-        badge: '👍 8',
+        badgeIcon: Icons.check_circle_rounded,
+        badgeColor: Color(0xFF059669),
+        badgeText: '8',
       ),
     ],
   ),
@@ -90,7 +98,9 @@ const _sugSlides = [
         avatar: CnSceneAvatars.sug,
         name: 'Faculty Rep',
         msg: 'Verified SUG badge on every official profile.',
-        badge: '⭐ 4.9',
+        badgeIcon: Icons.star_rounded,
+        badgeColor: Color(0xFFD97706),
+        badgeText: '4.9',
       ),
       _ChatBubbleData(
         avatar: CnSceneAvatars.wave,
@@ -102,7 +112,9 @@ const _sugSlides = [
         avatar: CnSceneAvatars.female,
         name: 'Director of Academics',
         msg: 'Swipe left/right or tap to view our full office bio.',
-        badge: '🔥 5',
+        badgeIcon: Icons.verified_rounded,
+        badgeColor: Color(0xFF4F46E5),
+        badgeText: '5',
       ),
     ],
   ),
@@ -114,7 +126,9 @@ const _sugSlides = [
         avatar: CnSceneAvatars.glasses,
         name: 'Student Voice',
         msg: 'Rated 5 stars — resolved our hostel water issue fast!',
-        badge: '⭐ 5.0',
+        badgeIcon: Icons.star_rounded,
+        badgeColor: Color(0xFFD97706),
+        badgeText: '5.0',
       ),
       _ChatBubbleData(
         avatar: CnSceneAvatars.sug,
@@ -126,7 +140,9 @@ const _sugSlides = [
         avatar: CnSceneAvatars.wave,
         name: 'Direct Office Chat',
         msg: 'Transparent feedback that keeps leadership accountable.',
-        badge: '👍 14',
+        badgeIcon: Icons.check_circle_rounded,
+        badgeColor: Color(0xFF059669),
+        badgeText: '14',
       ),
     ],
   ),
@@ -158,7 +174,7 @@ class _SugLandingViewState extends State<SugLandingView> {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 26),
+          padding: const EdgeInsets.fromLTRB(22, 68, 22, 114),
           child: Column(
             children: [
               Row(
@@ -332,7 +348,7 @@ class _SugBubbleCard extends StatelessWidget {
                     : [av, const SizedBox(width: 10), textCol],
               ),
             ),
-            if (data.badge != null)
+            if (data.badgeIcon != null)
               Positioned(
                 bottom: -10,
                 right: 14,
@@ -343,7 +359,16 @@ class _SugBubbleCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 10)],
                   ),
-                  child: Text(data.badge!, style: const TextStyle(color: Color(0xFF9D174D), fontSize: 11, fontWeight: FontWeight.w800)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(data.badgeIcon, size: 12, color: data.badgeColor ?? const Color(0xFF9D174D)),
+                      if (data.badgeText != null) ...[
+                        const SizedBox(width: 4),
+                        Text(data.badgeText!, style: const TextStyle(color: Color(0xFF9D174D), fontSize: 11, fontWeight: FontWeight.w800)),
+                      ],
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -428,10 +453,10 @@ class _LibraryLandingViewState extends State<LibraryLandingView> {
               ),
             ),
             Expanded(
-              flex: 5,
+              flex: 6,
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+                padding: EdgeInsets.fromLTRB(24, 26, 24, MediaQuery.of(context).padding.bottom + 114),
                 decoration: BoxDecoration(
                   color: sheetBg,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
@@ -527,7 +552,7 @@ class _LibraryLandingViewState extends State<LibraryLandingView> {
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 6),
                   ],
                 ),
               ),
@@ -540,18 +565,94 @@ class _LibraryLandingViewState extends State<LibraryLandingView> {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   §9 COMMUNITIES LANDING — Soft gradient, group avatar, floating badges,
-   highlighted word ("people"), Skip + Explore communities pill, dots
+   §9 COMMUNITIES LANDING — 3 Interactive Swipeable Stages:
+   Soft gradient, group avatar, floating badges, highlighted word, Skip + Next/Explore pill, interactive dots
    ═══════════════════════════════════════════════════════════════════════════ */
 
-class CommunitiesLandingView extends StatelessWidget {
+class _CommSlideData {
+  const _CommSlideData({
+    required this.before,
+    required this.highlight,
+    required this.after,
+    required this.highlightBg,
+    required this.sub,
+    required this.avatar,
+    required this.badges,
+  });
+  final String before;
+  final String highlight;
+  final String after;
+  final Color highlightBg;
+  final String sub;
+  final String avatar;
+  final List<String> badges;
+}
+
+const _commSlides = [
+  _CommSlideData(
+    before: 'Find your',
+    highlight: 'people',
+    after: '.',
+    highlightBg: Color(0xFF818CF8),
+    sub: 'Join communities for tech, food, football and more — or start your own.',
+    avatar: CnSceneAvatars.communityGroup,
+    badges: ['Tech', 'Foodies', 'Football Fans', 'Study Groups'],
+  ),
+  _CommSlideData(
+    before: 'Share &',
+    highlight: 'repost',
+    after: ' updates.',
+    highlightBg: Color(0xFF10B981),
+    sub: 'Follow announcements from club leaders, repost key updates to the campus feed, and bookmark posts for later.',
+    avatar: CnSceneAvatars.wave,
+    badges: ['Club Events', 'Campus News', 'Verified Clubs', 'Discussions'],
+  ),
+  _CommSlideData(
+    before: 'Build your',
+    highlight: 'space',
+    after: '.',
+    highlightBg: Color(0xFFF59E0B),
+    sub: 'Create a public or private student community for your department, fellowship, or passion project.',
+    avatar: CnSceneAvatars.glasses,
+    badges: ['Departments', 'Startups', 'Creators', 'Mentorship'],
+  ),
+];
+
+class CommunitiesLandingView extends StatefulWidget {
   const CommunitiesLandingView({super.key, required this.onContinue});
   final VoidCallback onContinue;
+
+  @override
+  State<CommunitiesLandingView> createState() => _CommunitiesLandingViewState();
+}
+
+class _CommunitiesLandingViewState extends State<CommunitiesLandingView> {
+  final PageController _pageCtrl = PageController();
+  int _step = 0;
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    HapticFeedback.selectionClick();
+    if (_step < _commSlides.length - 1) {
+      _pageCtrl.nextPage(
+        duration: CnMotion.duration(context, const Duration(milliseconds: 280)),
+        curve: CnMotion.easeOut,
+      );
+    } else {
+      widget.onContinue();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDark;
     final txt = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E1B4B);
+    final isLast = _step == _commSlides.length - 1;
 
     return Container(
       decoration: BoxDecoration(
@@ -565,106 +666,122 @@ class CommunitiesLandingView extends StatelessWidget {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 30),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Spacer(),
-              SizedBox(
-                height: 270,
-                width: double.infinity,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 6),
-                      ),
-                      child: const CnIllustratedAvatar(
-                        assetPath: CnSceneAvatars.communityGroup,
-                        size: 210,
-                        discColor: Color(0xFFF3E8FF),
-                      ),
-                    ),
-                    const Positioned(
-                      top: 8,
-                      left: 6,
-                      child: _InterestChip(label: 'Tech', bg: Color(0xFFDBEAFE), fg: Color(0xFF1D4ED8), angle: -0.09),
-                    ),
-                    const Positioned(
-                      top: 14,
-                      right: 4,
-                      child: _InterestChip(label: 'Foodies', bg: Color(0xFFFCE7F3), fg: Color(0xFFBE185D), angle: 0.09),
-                    ),
-                    const Positioned(
-                      bottom: 12,
-                      left: 2,
-                      child: _InterestChip(label: 'Football Fans', bg: Color(0xFFDCFCE7), fg: Color(0xFF15803D), angle: 0.06),
-                    ),
-                    const Positioned(
-                      bottom: 8,
-                      right: 2,
-                      child: _InterestChip(label: 'Study Groups', bg: Color(0xFFFEF3C7), fg: Color(0xFFB45309), angle: -0.07),
-                    ),
-                  ],
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageCtrl,
+                  itemCount: _commSlides.length,
+                  onPageChanged: (i) => setState(() => _step = i),
+                  itemBuilder: (_, i) {
+                    final s = _commSlides[i];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Spacer(),
+                        SizedBox(
+                          height: 264,
+                          width: double.infinity,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 6),
+                                ),
+                                child: CnIllustratedAvatar(
+                                  assetPath: s.avatar,
+                                  size: 204,
+                                  discColor: const Color(0xFFF3E8FF),
+                                ),
+                              ),
+                              Positioned(
+                                top: 8,
+                                left: 6,
+                                child: _InterestChip(label: s.badges[0], bg: const Color(0xFFDBEAFE), fg: const Color(0xFF1D4ED8), angle: -0.09),
+                              ),
+                              Positioned(
+                                top: 14,
+                                right: 4,
+                                child: _InterestChip(label: s.badges[1], bg: const Color(0xFFFCE7F3), fg: const Color(0xFFBE185D), angle: 0.09),
+                              ),
+                              Positioned(
+                                bottom: 12,
+                                left: 2,
+                                child: _InterestChip(label: s.badges[2], bg: const Color(0xFFDCFCE7), fg: const Color(0xFF15803D), angle: 0.06),
+                              ),
+                              Positioned(
+                                bottom: 8,
+                                right: 2,
+                                child: _InterestChip(label: s.badges[3], bg: const Color(0xFFFEF3C7), fg: const Color(0xFFB45309), angle: -0.07),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              s.before,
+                              style: TextStyle(color: txt, fontSize: 31, fontWeight: FontWeight.w900, letterSpacing: -0.6),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                              decoration: BoxDecoration(color: s.highlightBg, borderRadius: BorderRadius.circular(12)),
+                              child: Text(
+                                s.highlight,
+                                style: const TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w900, letterSpacing: -0.6),
+                              ),
+                            ),
+                            Text(
+                              s.after,
+                              style: TextStyle(color: txt, fontSize: 31, fontWeight: FontWeight.w900),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          s.sub,
+                          style: TextStyle(color: txt.withValues(alpha: 0.8), fontSize: 15, height: 1.5),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
-              const Spacer(),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  Text(
-                    'Find your',
-                    style: TextStyle(color: txt, fontSize: 33, fontWeight: FontWeight.w900, letterSpacing: -0.6),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFF818CF8), borderRadius: BorderRadius.circular(12)),
-                    child: const Text(
-                      'people',
-                      style: TextStyle(color: Colors.white, fontSize: 33, fontWeight: FontWeight.w900, letterSpacing: -0.6),
-                    ),
-                  ),
-                  Text(
-                    '.',
-                    style: TextStyle(color: txt, fontSize: 33, fontWeight: FontWeight.w900),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Join communities for tech, food, football and more — or start your own.',
-                style: TextStyle(color: txt.withValues(alpha: 0.8), fontSize: 15, height: 1.5),
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               Row(
-                children: [
-                  Container(
-                    width: 26,
-                    height: 8,
-                    decoration: BoxDecoration(color: txt, borderRadius: BorderRadius.circular(999)),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(color: txt.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(999)),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(color: txt.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(999)),
-                  ),
-                ],
+                children: List.generate(_commSlides.length, (i) {
+                  final on = i == _step;
+                  return GestureDetector(
+                    onTap: () => _pageCtrl.animateToPage(
+                      i,
+                      duration: CnMotion.duration(context, const Duration(milliseconds: 260)),
+                      curve: CnMotion.easeOut,
+                    ),
+                    child: AnimatedContainer(
+                      duration: CnMotion.duration(context, const Duration(milliseconds: 220)),
+                      margin: const EdgeInsets.only(right: 6),
+                      width: on ? 26 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: on ? txt : txt.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  );
+                }),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               Row(
                 children: [
                   CnPressable(
-                    onTap: onContinue,
+                    onTap: widget.onContinue,
                     child: Container(
                       height: 52,
                       padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -680,7 +797,7 @@ class CommunitiesLandingView extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: CnPressable(
-                      onTap: onContinue,
+                      onTap: _next,
                       child: Container(
                         height: 52,
                         padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
@@ -694,11 +811,11 @@ class CommunitiesLandingView extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Flexible(
+                            Flexible(
                               child: Text(
-                                'Explore communities',
+                                isLast ? 'Explore communities' : 'Next',
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: Color(0xFF1E1B4B), fontWeight: FontWeight.w900, fontSize: 14.5),
+                                style: const TextStyle(color: Color(0xFF1E1B4B), fontWeight: FontWeight.w900, fontSize: 14.5),
                               ),
                             ),
                             Container(

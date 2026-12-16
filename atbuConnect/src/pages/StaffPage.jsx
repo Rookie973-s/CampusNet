@@ -48,11 +48,7 @@ function StaffPage({ user, onLogin, toast }) {
   const movedRef = useRef(false);
 
   useEffect(() => {
-    if (showLanding) {
-    return <SugLanding onContinue={dismissLanding} />;
-  }
-
-  if (!user) { setStaff([]); setLoading(false); return; }
+    if (!user) { setStaff([]); setLoading(false); return; }
     setLoading(true);
     listDepartments().then(setDepts).catch(() => {});
     listStaff()
@@ -172,11 +168,7 @@ function StaffPage({ user, onLogin, toast }) {
   };
 
   const submitRating = async () => {
-    if (showLanding) {
-    return <SugLanding onContinue={dismissLanding} />;
-  }
-
-  if (!user) { onLogin("rate SUG representatives"); return; }
+    if (!user) { onLogin("rate SUG representatives"); return; }
     if (!selected) return;
     if (myScore < 1 || myScore > 5) { toast("Select a 1 to 5 star performance rating", "error"); return; }
     setRatingBusy(true);
@@ -195,11 +187,7 @@ function StaffPage({ user, onLogin, toast }) {
   };
 
   const openSugChat = async (rep) => {
-    if (showLanding) {
-    return <SugLanding onContinue={dismissLanding} />;
-  }
-
-  if (!user) { onLogin("message an SUG representative"); return; }
+    if (!user) { onLogin("message an SUG representative"); return; }
     setChatBusy(true);
     try {
       const convo = await startConversation(rep.id);
@@ -257,7 +245,7 @@ function StaffPage({ user, onLogin, toast }) {
           <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 14 }}>
             <UserAvatar src={s.avatarUrl} av={s.av} bg={s.bg} size={74} online={s.online} border="4px solid var(--surf)" />
             <div style={{ minWidth: 0, textAlign: "left", flex: 1 }}>
-              <h3 style={{ fontSize: 19, fontFamily: "'DM Sans',sans-serif", fontWeight: 800, marginBottom: 2 }}>{s.name}</h3>
+              <h3 style={{ fontSize: 19, fontWeight: 800, marginBottom: 2 }}>{s.name}</h3>
               {s.username && <div style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 700, marginBottom: 2 }}>@{s.username}</div>}
               <div style={{ fontSize: 13, color: "var(--mut)" }}>{s.role || "SUG Representative"}</div>
             </div>
@@ -392,11 +380,11 @@ function StaffPage({ user, onLogin, toast }) {
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
           >
-            {/* Floating status badges around the stack */}
-            <span className="sug-float-badge sug-float-badge--tl" aria-hidden="true">✨</span>
-            <span className="sug-float-badge sug-float-badge--tr" aria-hidden="true">🏛️</span>
-            <span className="sug-float-badge sug-float-badge--bl" aria-hidden="true">🔥</span>
-            <span className="sug-float-badge sug-float-badge--br" aria-hidden="true">👍</span>
+            {/* Floating vector icon badges around the stack */}
+            <span className="sug-float-badge sug-float-badge--tl" aria-hidden="true"><Ic n="sparkle" s={18} c="#F59E0B" /></span>
+            <span className="sug-float-badge sug-float-badge--tr" aria-hidden="true"><Ic n="cap" s={18} c="#3B82F6" /></span>
+            <span className="sug-float-badge sug-float-badge--bl" aria-hidden="true"><Ic n="shield" s={18} c="#10B981" /></span>
+            <span className="sug-float-badge sug-float-badge--br" aria-hidden="true"><Ic n="star" s={18} c="#8B5CF6" /></span>
 
             {[2, 1, 0].map((depth) => {
               const idx = (activeIdx + depth) % filtered.length;

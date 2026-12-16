@@ -979,18 +979,18 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
                           ),
                         ),
                       ),
-                      // Centered Sign In button seated right inside the bottom notch
+                      // Centered transparent borderless Sign In text seated inside the curved bottom notch
                       Positioned(
-                        bottom: 2,
+                        bottom: 0,
                         child: SizedBox(
-                          width: 148,
+                          width: 156,
                           child: CnActionButton(
                             label: 'Sign In',
                             loadingLabel: 'Signing in…',
                             successLabel: 'Welcome!',
                             loading: _busy,
                             height: 46,
-                            backgroundColor: const Color(0xFF0B0E14),
+                            backgroundColor: Colors.transparent,
                             onPressed: _busy
                                 ? null
                                 : () async {

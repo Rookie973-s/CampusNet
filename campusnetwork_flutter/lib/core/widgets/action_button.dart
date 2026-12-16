@@ -141,6 +141,7 @@ class _CnActionButtonState extends State<CnActionButton> with SingleTickerProvid
         ? const Color(0xFF059669)
         : (widget.backgroundColor ?? theme.colorScheme.primary);
 
+    final isTransparent = widget.backgroundColor == Colors.transparent && !success;
     final btnBody = CnShake(
       trigger: _shakeCount,
       child: GestureDetector(
@@ -168,16 +169,18 @@ class _CnActionButtonState extends State<CnActionButton> with SingleTickerProvid
             width: widget.expand ? double.infinity : null,
             padding: const EdgeInsets.symmetric(horizontal: 22),
             decoration: BoxDecoration(
-              color: (widget.gradient == null || success) ? bg : null,
-              gradient: (!success && widget.gradient != null) ? widget.gradient : null,
+              color: isTransparent ? Colors.transparent : ((widget.gradient == null || success) ? bg : null),
+              gradient: (!isTransparent && !success && widget.gradient != null) ? widget.gradient : null,
               borderRadius: BorderRadius.circular(widget.borderRadius),
-              boxShadow: [
-                BoxShadow(
-                  color: bg.withValues(alpha: success ? 0.34 : 0.24),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              boxShadow: isTransparent
+                  ? const []
+                  : [
+                      BoxShadow(
+                        color: bg.withValues(alpha: success ? 0.34 : 0.24),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(

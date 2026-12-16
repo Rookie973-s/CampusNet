@@ -9,6 +9,11 @@ import 'package:flutter/services.dart';
 class CnMotion {
   CnMotion._();
 
+  // Core duration scale
+  static const Duration fast = Duration(milliseconds: 120);
+  static const Duration base = Duration(milliseconds: 220);
+  static const Duration slow = Duration(milliseconds: 500);
+
   static const double pressDownScale = 0.95;
   static const Duration pressDown = Duration(milliseconds: 80);
   static const Duration pressUp = Duration(milliseconds: 200);
@@ -22,13 +27,16 @@ class CnMotion {
   static const Duration shake = Duration(milliseconds: 300);
   static const double shakeAmplitude = 6.0;
 
-  static const Duration reveal = Duration(milliseconds: 350);
-  static const Duration stagger = Duration(milliseconds: 55);
+  static const Duration reveal = Duration(milliseconds: 500);
+  static const double revealSlidePx = 24.0;
+  static const Duration stagger = Duration(milliseconds: 80);
 
   static const Duration reduced = Duration(milliseconds: 120);
 
   static const Curve easeOut = Cubic(0.22, 1.0, 0.36, 1.0);
+  static const Curve easeIn = Cubic(0.4, 0.0, 1.0, 1.0);
   static const Curve easeInOut = Cubic(0.65, 0.0, 0.35, 1.0);
+  static const Curve spring = Cubic(0.34, 1.56, 0.64, 1.0);
 
   static bool isReduced(BuildContext context) =>
       MediaQuery.maybeOf(context)?.disableAnimations ?? false;
@@ -186,6 +194,82 @@ class CnExpand extends StatelessWidget {
         );
       },
       child: expanded ? KeyedSubtree(key: const ValueKey('open'), child: child) : const SizedBox.shrink(key: ValueKey('closed')),
+    );
+  }
+}
+
+/// Chat message pop-in entrance (scale 0.8 -> 1.0, opacity 0 -> 1, 220ms slight overshoot).
+class CnMessagePopIn extends StatefulWidget {
+  const CnMessagePopIn({
+    super.key,
+    required this.child,
+    this.alignment = Alignment.bottomCenter,
+  });
+
+  final Widget child;
+  final Alignment alignment;
+
+  @override
+  State<CnMessagePopIn> createState() => _CnMessagePopInState();
+}
+
+class _CnMessagePopInState extends State<CnMessagePopIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: CnMotion.base);
+    _scale = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: CnMotion.spring),
+    );
+    _fade = CurvedAnimation(parent: _ctrl, curve: CnMotion.easeOut);
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (CnMotion.isReduced(context)) return widget.child;
+    return FadeTransition(
+      opacity: _fade,
+      child: ScaleTransition(
+        scale: _scale,
+        alignment: widget.alignment,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Spring pop feedback for like / bookmark icons when toggled on.
+class CnLikePop extends StatelessWidget {
+  const CnLikePop({
+    super.key,
+    required this.active,
+    required this.child,
+  });
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (CnMotion.isReduced(context)) return child;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(active),
+      tween: Tween(begin: active ? 0.78 : 1.0, end: 1.0),
+      duration: const Duration(milliseconds: 280),
+      curve: CnMotion.spring,
+      builder: (_, scale, c) => Transform.scale(scale: scale, child: c),
+      child: child,
     );
   }
 }

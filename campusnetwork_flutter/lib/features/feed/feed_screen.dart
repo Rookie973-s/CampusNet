@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
+import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
@@ -812,7 +813,10 @@ class PostTile extends ConsumerWidget {
                       : ClayDecorations.pill(context),
                   child: Row(
                     children: [
-                      Icon(q.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 15, color: q.liked ? Colors.white : c.textSecondary),
+                      CnLikePop(
+                        active: q.liked,
+                        child: Icon(q.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 15, color: q.liked ? Colors.white : c.textSecondary),
+                      ),
                       const SizedBox(width: 5),
                       Text('${q.likes}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: q.liked ? Colors.white : c.textPrimary)),
                     ],

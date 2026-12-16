@@ -65,11 +65,7 @@ function LibraryPage({ user, onLogin, toast }) {
   }, [params, setParams]);
 
   useEffect(() => {
-    if (showLanding) {
-    return <LibraryLanding onContinue={dismissLanding} />;
-  }
-
-  if (!user) { setCatalogState("ok"); return; }
+    if (!user) { setCatalogState("ok"); return; }
     setCatalogState("loading");
     getCatalog().then((c) => { setCatalog({ levels: c.levels || [], faculties: c.faculties || [] }); setCatalogState("ok"); })
       .catch(() => setCatalogState("error"));

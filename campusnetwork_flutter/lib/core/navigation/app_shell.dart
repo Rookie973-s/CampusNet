@@ -42,7 +42,7 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
   NotificationItem? _bannerNotif;
   Timer? _bannerTimer;
   static bool _checkedAppUpdate = false;
-  static const int _kCurrentAppBuild = 2;
+  static const int _kCurrentAppBuild = 3;
 
   @override
   void initState() {
@@ -342,20 +342,9 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                           chromeCtrl.show();
                           widget.navigationShell.goBranch(0, initialLocation: idx == 0);
                         },
-                        child: Row(
-                          children: [
-                            const BrandMark(size: 30),
-                            const SizedBox(width: 8),
-                            RichText(
-                              text: TextSpan(
-                                style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w900, letterSpacing: -0.3, decoration: TextDecoration.none),
-                                children: [
-                                  TextSpan(text: 'Campus', style: TextStyle(color: c.textPrimary)),
-                                  TextSpan(text: 'Network', style: TextStyle(color: c.accent)),
-                                ],
-                              ),
-                            ),
-                          ],
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 2),
+                          child: BrandMark(size: 32),
                         ),
                       ),
                       const Spacer(),

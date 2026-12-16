@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/motion/liquid_motion.dart';
+import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
@@ -25,7 +26,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   int? _activeId;
   bool _loading = true;
   bool _loadingMsgs = false;
+  bool _sending = false;
+  bool _justSent = false;
   final _ctrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   Timer? _poll;
 
   @override
@@ -40,7 +44,19 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   void dispose() {
     _poll?.cancel();
     _ctrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollCtrl.hasClients) return;
+      _scrollCtrl.animateTo(
+        _scrollCtrl.position.maxScrollExtent,
+        duration: CnMotion.duration(context, const Duration(milliseconds: 240)),
+        curve: CnMotion.easeOut,
+      );
+    });
   }
 
   /// Safely extracts the counterpart user Map from Django's ConversationSerializer.
@@ -95,9 +111,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
           ? res.data as List
           : (res.data is Map ? (res.data['results'] as List? ?? []) : const []);
       if (mounted) {
+        final prevLen = _messages.length;
         setState(() {
           _messages = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         });
+        if (_messages.length > prevLen) _scrollToBottom();
       }
       api.dio.post('/chats/$id/read/').then((_) {}, onError: (_) {});
     } catch (_) {}
@@ -105,18 +123,28 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
 
   Future<void> _send() async {
     final text = _ctrl.text.trim();
-    if (text.isEmpty || _activeId == null) return;
+    if (text.isEmpty || _activeId == null || _sending) return;
     _ctrl.clear();
+    setState(() => _sending = true);
     try {
       final res = await ref.read(apiClientProvider).dio.post(
             '/chats/$_activeId/messages/',
             data: {'body': text},
           );
       if (mounted && res.data is Map) {
-        setState(() => _messages = [..._messages, Map<String, dynamic>.from(res.data as Map)]);
+        setState(() {
+          _messages = [..._messages, Map<String, dynamic>.from(res.data as Map)];
+          _justSent = true;
+        });
+        _scrollToBottom();
+        Future.delayed(const Duration(milliseconds: 800), () {
+          if (mounted) setState(() => _justSent = false);
+        });
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -183,39 +211,44 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                           child: Text('Start the conversation below.', style: TextStyle(color: cn.textMuted)),
                         )
                       : ListView.builder(
+                          controller: _scrollCtrl,
                           padding: const EdgeInsets.all(14),
                           itemCount: _messages.length,
                           itemBuilder: (_, i) {
                             final m = _messages[i];
                             final mine = m['is_mine'] == true || m['sender'] == me?.id || m['sender_id'] == me?.id;
                             final timeStr = (m['time'] ?? '').toString();
-                            return Align(
-                              alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                              child: Container(
-                                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
-                                margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                decoration: mine
-                                    ? ClayDecorations.button(context, color: cn.accent, radius: 20)
-                                    : ClayDecorations.card(context, radius: 20, elevation: ClayElevation.low),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      (m['body'] ?? m['text'] ?? '').toString(),
-                                      style: TextStyle(color: mine ? Colors.white : cn.textPrimary, fontSize: 14.5, height: 1.4),
-                                    ),
-                                    if (timeStr.isNotEmpty) ...[
-                                      const SizedBox(height: 3),
+                            return CnMessagePopIn(
+                              key: ValueKey('msg-${m['id'] ?? i}'),
+                              alignment: mine ? Alignment.bottomRight : Alignment.bottomLeft,
+                              child: Align(
+                                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Container(
+                                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: mine
+                                      ? ClayDecorations.button(context, color: cn.accent, radius: 20)
+                                      : ClayDecorations.card(context, radius: 20, elevation: ClayElevation.low),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
                                       Text(
-                                        timeStr,
-                                        style: TextStyle(
-                                          color: mine ? Colors.white70 : cn.textFaint,
-                                          fontSize: 10.5,
-                                        ),
+                                        (m['body'] ?? m['text'] ?? '').toString(),
+                                        style: TextStyle(color: mine ? Colors.white : cn.textPrimary, fontSize: 14.5, height: 1.4),
                                       ),
+                                      if (timeStr.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          timeStr,
+                                          style: TextStyle(
+                                            color: mine ? Colors.white70 : cn.textFaint,
+                                            fontSize: 10.5,
+                                          ),
+                                        ),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
                               ),
                             );
@@ -237,12 +270,31 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   ),
                   const SizedBox(width: 8),
                   LiquidTap(
+                    enabled: !_sending,
                     onTap: _send,
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(color: cn.accent, borderRadius: BorderRadius.circular(14)),
-                      child: const Icon(Icons.send_rounded, color: Colors.white, size: 19),
+                    child: AnimatedContainer(
+                      duration: CnMotion.duration(context, CnMotion.base),
+                      curve: CnMotion.easeOut,
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _justSent ? const Color(0xFF059669) : cn.accent,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      alignment: Alignment.center,
+                      child: AnimatedSwitcher(
+                        duration: CnMotion.duration(context, CnMotion.fast),
+                        child: _sending
+                            ? const SizedBox(
+                                key: ValueKey('sending'),
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                              )
+                            : _justSent
+                                ? const Icon(Icons.check_rounded, key: ValueKey('sent'), color: Colors.white, size: 20)
+                                : const Icon(Icons.send_rounded, key: ValueKey('idle'), color: Colors.white, size: 19),
+                      ),
                     ),
                   ),
                 ],

@@ -1,11 +1,12 @@
 const GlobalStyle = () => (
   <style>{`
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Orbitron:wght@700&family=Montserrat:wght@700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=MuseoModerno:wght@500;600;700;800;900&family=Outfit:wght@400;500;600;700;800&display=swap');
+    :root{--font-display:'MuseoModerno','Outfit',system-ui,sans-serif;--font-body:'Outfit','MuseoModerno',system-ui,sans-serif}
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
-    body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;transition:background .25s,color .25s}
+    body{font-family:var(--font-body);background:var(--bg);color:var(--txt);line-height:1.6;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;transition:background .25s,color .25s}
     #root{width:100%;max-width:100%;overflow-x:hidden}
-    h1,h2,h3,h4,h5{font-family:'Playfair Display',serif;line-height:1.3}
+    h1,h2,h3,h4,h5{font-family:var(--font-display);line-height:1.22;letter-spacing:-.015em}
     a{text-decoration:none;color:inherit;cursor:pointer}
     button{cursor:pointer;background:none;border:none;font-family:inherit}
     img{max-width:100%;display:block}
@@ -47,25 +48,25 @@ const GlobalStyle = () => (
 
     .dark {
       color-scheme: dark;
-      --bg: #0A0D12;
-      --surf: #151B24;
-      --surfH: #1D2532;
-      --surfA: #263040;
-      --txt: #EDF2F7;
-      --mut: #94A3B8;
-      --faint: #64748B;
+      --bg: #000000;
+      --surf: #111114;
+      --surfH: #19191E;
+      --surfA: #232329;
+      --txt: #F4F6FA;
+      --mut: #9CA3AF;
+      --faint: #6B7280;
       --brd: rgba(255,255,255,.10);
       --brdS: rgba(255,255,255,.16);
       --accent: #3B82F6;
-      --edge-hi: rgba(255,255,255,.10);
-      --edge-lo: rgba(0,0,0,.58);
-      --clay-grad: linear-gradient(155deg, #1B2330 0%, #151B24 55%, #10151D 100%);
-      --clay-inp-grad: linear-gradient(160deg, #1E2735 0%, #141A24 100%);
-      --sh-1: 0 1.5px 0 var(--edge-hi) inset, 0 -2px 0 var(--edge-lo) inset, -2px -2px 6px rgba(255,255,255,.035), 0 10px 24px -6px rgba(0,0,0,.58), 0 3px 8px rgba(0,0,0,.35);
-      --sh-2: 0 1.5px 0 var(--edge-hi) inset, 0 -2px 0 var(--edge-lo) inset, -3px -3px 8px rgba(255,255,255,.045), 0 18px 36px -8px rgba(0,0,0,.70), 0 6px 14px rgba(0,0,0,.42);
-      --sh-3: 0 2px 0 var(--edge-hi) inset, 0 24px 52px -12px rgba(0,0,0,.82), 0 10px 22px rgba(0,0,0,.52);
-      --sh-in: inset 2px 3px 8px rgba(0,0,0,.55), inset -1px -1px 4px rgba(255,255,255,.04);
-      --sh-press: inset 2px 4px 10px rgba(0,0,0,.68), inset -1px -1px 3px rgba(255,255,255,.03);
+      --edge-hi: rgba(255,255,255,.09);
+      --edge-lo: rgba(0,0,0,.68);
+      --clay-grad: linear-gradient(155deg, #17171B 0%, #111114 55%, #09090C 100%);
+      --clay-inp-grad: linear-gradient(160deg, #1B1B20 0%, #111114 100%);
+      --sh-1: 0 1.5px 0 var(--edge-hi) inset, 0 -2px 0 var(--edge-lo) inset, -2px -2px 6px rgba(255,255,255,.03), 0 10px 24px -6px rgba(0,0,0,.72), 0 3px 8px rgba(0,0,0,.45);
+      --sh-2: 0 1.5px 0 var(--edge-hi) inset, 0 -2px 0 var(--edge-lo) inset, -3px -3px 8px rgba(255,255,255,.04), 0 18px 36px -8px rgba(0,0,0,.82), 0 6px 14px rgba(0,0,0,.52);
+      --sh-3: 0 2px 0 var(--edge-hi) inset, 0 24px 52px -12px rgba(0,0,0,.90), 0 10px 22px rgba(0,0,0,.62);
+      --sh-in: inset 2px 3px 8px rgba(0,0,0,.65), inset -1px -1px 4px rgba(255,255,255,.035);
+      --sh-press: inset 2px 4px 10px rgba(0,0,0,.76), inset -1px -1px 3px rgba(255,255,255,.025);
       --r-sm: 14px; --r-md: 18px; --r-lg: 24px; --r-xl: 30px;
       --ease-liquid: cubic-bezier(.22,1.15,.36,1);
     }

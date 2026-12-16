@@ -96,13 +96,14 @@ export default function TopNav({
       <div className="tn-actions">
         {!user && (
           <div className="tn-auth tn-auth--desktop">
-            <button type="button" className="tn-btn tn-btn--ghost" onClick={onLogin}>{t("nav.login")}</button>
-            <button type="button" className="tn-btn" onClick={onRegister}>{t("nav.signup")}</button>
+            <button type="button" className="tn-btn tn-btn--join cn-press" onClick={onLogin}>{t("nav.login") || "Sign In"}</button>
           </div>
         )}
         {!user && (
           <div className="tn-auth tn-auth--mobile">
-            <button type="button" className="tn-btn tn-btn--join tn-mob-auth" onClick={onRegister}>Join Free</button>
+            <button type="button" className="tn-btn tn-btn--join tn-mob-auth cn-press" onClick={onLogin}>
+              {t("nav.login") || "Sign In"}
+            </button>
           </div>
         )}
 

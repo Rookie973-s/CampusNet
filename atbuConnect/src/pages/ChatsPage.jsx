@@ -31,6 +31,7 @@ export default function ChatsPage({ user, onLogin, toast }) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState(null);
   const [sending, setSending] = useState(false);
+  const [justSent, setJustSent] = useState(false);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sugList, setSugList] = useState([]);
@@ -117,6 +118,8 @@ export default function ChatsPage({ user, onLogin, toast }) {
       setMessages((prev) => [...prev, created]);
       setText("");
       setAttachment(null);
+      setJustSent(true);
+      setTimeout(() => setJustSent(false), 850);
       loadConvos();
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 30);
     } catch (err) {
@@ -259,7 +262,7 @@ export default function ChatsPage({ user, onLogin, toast }) {
                 )}
 
                 {messages.map((m) => (
-                  <div key={m.id} className={`chat-bubble-row${m.is_mine ? " mine" : " theirs"}`}>
+                  <div key={m.id} className={`chat-bubble-row cn-msg-pop${m.is_mine ? " mine" : " theirs"}`}>
                     {!m.is_mine && (
                       <UserAvatar src={m.sender_info?.avatar_url} av={m.sender_info?.av} bg={m.sender_info?.bg} size={40} border="3px solid var(--surf)" />
                     )}
@@ -323,8 +326,19 @@ export default function ChatsPage({ user, onLogin, toast }) {
                     disabled={sending}
                     maxLength={4000}
                   />
-                  <button type="submit" className="chat-send-circle" disabled={sending || (!text.trim() && !attachment)} aria-label="Send message">
-                    {sending ? "…" : "SEND"}
+                  <button
+                    type="submit"
+                    className={`chat-send-circle cn-press${justSent ? " is-sent" : ""}`}
+                    disabled={sending || (!text.trim() && !attachment)}
+                    aria-label="Send message"
+                  >
+                    {sending ? (
+                      <span className="cn-ab-dots" aria-hidden="true"><i /><i /><i /></span>
+                    ) : justSent ? (
+                      <Ic n="check" s={17} c="#fff" stroke={2.8} />
+                    ) : (
+                      "SEND"
+                    )}
                   </button>
                 </div>
               </form>

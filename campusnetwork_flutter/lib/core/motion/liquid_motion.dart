@@ -27,7 +27,7 @@ class LiquidTap extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.scaleDown = 0.92,
+    this.scaleDown = 0.95,
     this.haptic = true,
     this.enabled = true,
   });
@@ -67,8 +67,16 @@ class _LiquidTapState extends State<LiquidTap> with SingleTickerProviderStateMix
       _ctrl.value = target;
       return;
     }
-    final sim = SpringSimulation(LiquidSprings.snappy, _ctrl.value, target, 0);
-    _ctrl.animateWith(sim);
+    if (pressed) {
+      _ctrl.animateTo(
+        target,
+        duration: const Duration(milliseconds: 80),
+        curve: Curves.easeOut,
+      );
+    } else {
+      final sim = SpringSimulation(LiquidSprings.snappy, _ctrl.value, target, 0);
+      _ctrl.animateWith(sim);
+    }
   }
 
   @override
