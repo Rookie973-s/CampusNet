@@ -113,6 +113,24 @@ class LoginView(APIView):
 
         identifier = str(request.data.get("username") or request.data.get("identifier") or "").strip()
         password = request.data.get("password", "")
+        if not identifier:
+            return Response(
+                {
+                    "code": "missing_identifier",
+                    "field": "username",
+                    "detail": "Please enter your username, email, or phone number.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not password:
+            return Response(
+                {
+                    "code": "missing_password",
+                    "field": "password",
+                    "detail": "Please enter your password.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         norm_phone = normalize_phone(identifier)
 
         # Brute-force protection & temporary account lockout (per identifier + client IP)
@@ -123,7 +141,11 @@ class LoginView(APIView):
         attempts = cache.get(lock_key, 0)
         if identifier and attempts >= max_attempts:
             return Response(
-                {"detail": f"Too many failed sign-in attempts. Please wait {lockout_secs // 60} minutes and try again."},
+                {
+                    "code": "account_locked",
+                    "field": "non_field",
+                    "detail": f"Too many failed sign-in attempts. Please wait {lockout_secs // 60} minutes and try again.",
+                },
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
@@ -145,22 +167,67 @@ class LoginView(APIView):
                 if u not in candidates:
                     candidates.append(u)
 
-        authed_user = None
-        for cand in candidates:
-            if cand.is_active and cand.check_password(password):
-                authed_user = cand
-                break
-
-        if not authed_user:
-            if identifier:
-                cache.set(lock_key, attempts + 1, timeout=lockout_secs)
+        if not candidates:
+            cache.set(lock_key, attempts + 1, timeout=lockout_secs)
             return Response(
-                {"detail": "Invalid username, email, or password."},
+                {
+                    "code": "account_not_found",
+                    "field": "username",
+                    "detail": "Account not found. Check your username, email, or phone number.",
+                },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        if identifier:
-            cache.delete(lock_key)
+        authed_user = None
+        suspended_match = None
+        for cand in candidates:
+            if cand.check_password(password):
+                if cand.is_active:
+                    authed_user = cand
+                    break
+                suspended_match = cand
+
+        if suspended_match and not authed_user:
+            return Response(
+                {
+                    "code": "account_suspended",
+                    "field": "non_field",
+                    "detail": "This account has been suspended. Contact campusnetworkcenet@gmail.com for assistance.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not authed_user:
+            cache.set(lock_key, attempts + 1, timeout=lockout_secs)
+            if not any(c.is_active for c in candidates):
+                return Response(
+                    {
+                        "code": "account_suspended",
+                        "field": "non_field",
+                        "detail": "This account has been suspended. Contact campusnetworkcenet@gmail.com for assistance.",
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            return Response(
+                {
+                    "code": "incorrect_password",
+                    "field": "password",
+                    "detail": "Incorrect password. Please try again or tap Forgot password.",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if getattr(settings, "REQUIRE_VERIFIED_EMAIL_LOGIN", False) and not authed_user.email_verified and not authed_user.is_staff:
+            return Response(
+                {
+                    "code": "account_unverified",
+                    "field": "username",
+                    "detail": "Your email address isn't verified yet. Check your inbox for the verification link.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        cache.delete(lock_key)
         return Response({"user": MeSerializer(authed_user, context={"request": request}).data, **tokens_for_user(authed_user)})
 
 
@@ -1102,3 +1169,48 @@ class GoogleLoginView(APIView):
                 link="/profile",
             )
         return Response({"user": MeSerializer(user, context={"request": request}).data, **tokens_for_user(user)})
+
+
+class UnsubscribeMarketingView(APIView):
+    """GET/POST /api/auth/unsubscribe/?token=... — One-click signed marketing email unsubscribe (§15.2).
+    Never affects transactional emails (password reset, verification, receipts).
+    """
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        return self._handle(request)
+
+    def post(self, request):
+        return self._handle(request)
+
+    def _handle(self, request):
+        from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
+        from django.http import HttpResponse
+
+        token = (request.query_params.get("token") or request.data.get("token") or "").strip()
+        if not token:
+            return Response({"detail": "Missing unsubscribe token."}, status=400)
+        signer = TimestampSigner(salt="cn-marketing-unsub")
+        try:
+            user_id = int(signer.unsign(token, max_age=60 * 60 * 24 * 90))
+        except (BadSignature, SignatureExpired, ValueError):
+            return Response({"detail": "Invalid or expired unsubscribe link."}, status=400)
+
+        user = User.objects.filter(pk=user_id).first()
+        if user:
+            user.marketing_emails_opt_out = True
+            user.save(update_fields=["marketing_emails_opt_out"])
+
+        accept = request.META.get("HTTP_ACCEPT", "")
+        if "text/html" in accept:
+            return HttpResponse(
+                "<!doctype html><html><body style='font-family:system-ui,sans-serif;max-width:480px;margin:64px auto;padding:24px;text-align:center'>"
+                "<h2>You have been unsubscribed</h2>"
+                "<p>You will no longer receive promotional campus broadcasts from Campus Network. "
+                "Important account &amp; security emails (such as password resets and payment receipts) are unaffected.</p>"
+                "<p><a href='https://campusnetwork.com.ng/profile?tab=settings'>Manage preferences on Campus Network</a></p>"
+                "</body></html>",
+                content_type="text/html; charset=utf-8",
+            )
+        return Response({"unsubscribed": True, "detail": "Unsubscribed from promotional emails."})

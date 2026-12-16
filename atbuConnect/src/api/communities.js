@@ -70,8 +70,8 @@ export async function setCommunityRole(slug, userId, role) {
   return api.post(`/communities/${encodeURIComponent(slug)}/roles/`, { user_id: userId, role }, { auth: "required" });
 }
 
-export async function listCommunityPosts(slug, { sort = "recent", page = 1 } = {}) {
-  const params = new URLSearchParams({ sort });
+export async function listCommunityPosts(slug, { sort = "recent", tab = "posts", page = 1 } = {}) {
+  const params = new URLSearchParams({ sort, tab });
   if (page > 1) params.set("page", page);
   const data = await api.get(`/communities/${encodeURIComponent(slug)}/posts/?${params.toString()}`);
   const results = data.results || data;
@@ -90,6 +90,18 @@ export async function createCommunityPost(slug, { title = "", body, bodyHtml = "
 
 export async function likeCommunityPost(postId) {
   return api.post(`/community-posts/${postId}/like/`, {}, { auth: "required" });
+}
+
+export async function repostCommunityPost(postId) {
+  return api.post(`/community-posts/${postId}/repost/`, {}, { auth: "required" });
+}
+
+export async function undoRepostCommunityPost(postId) {
+  return api.del(`/community-posts/${postId}/repost/`, { auth: "required" });
+}
+
+export async function bookmarkCommunityPost(postId) {
+  return api.post(`/community-posts/${postId}/bookmark/`, {}, { auth: "required" });
 }
 
 export async function deleteCommunityPost(postId) {

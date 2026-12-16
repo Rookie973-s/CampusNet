@@ -82,6 +82,15 @@ export default function QuestionCard({
       style={{ animationDelay: `${Math.min(index, 6) * 0.05}s` }}
       aria-labelledby={hasTitle ? `q-${q.feedKey || q.id}-t` : undefined}
     >
+      {q.repostedBy && (
+        <div className="cpost-repost-banner" style={{ marginBottom: 8 }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+          <span>{q.repostedBy.name || `@${q.repostedBy.username}`} reposted</span>
+        </div>
+      )}
       {isComm && q.communityName && (
         <div style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
           <button

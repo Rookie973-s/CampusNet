@@ -494,3 +494,153 @@ class SecurityAndPaymentsTests(TestCase):
         self.assertTrue(len(sd["comments"]) >= 1)
         self.assertTrue(len(sd["community_posts"]) >= 1)
         self.assertTrue(len(sd["community_comments"]) >= 1)
+
+    def test_distinct_login_error_codes_and_video_validation(self):
+        import io
+        import struct
+        from questions import media_validation as mv
+
+        # Distinct login error codes & target fields
+        r_missing = self.client.post("/api/auth/login/", {"username": "nonexistent_student", "password": "Password123!"})
+        self.assertEqual(r_missing.status_code, 401)
+        self.assertEqual(r_missing.json()["code"], "account_not_found")
+        self.assertEqual(r_missing.json()["field"], "username")
+
+        r_bad_pw = self.client.post("/api/auth/login/", {"username": "student1", "password": "WrongPassword!"})
+        self.assertEqual(r_bad_pw.status_code, 401)
+        self.assertEqual(r_bad_pw.json()["code"], "incorrect_password")
+        self.assertEqual(r_bad_pw.json()["field"], "password")
+
+        self.other.is_active = False
+        self.other.save(update_fields=["is_active"])
+        r_susp = self.client.post("/api/auth/login/", {"username": "student2", "password": "StrongPassword123!"})
+        self.assertEqual(r_susp.status_code, 403)
+        self.assertEqual(r_susp.json()["code"], "account_suspended")
+
+        # Video validation: iPhone HEVC/compatible brand & fragmented recording & WebM
+        ftyp_hevc = struct.pack(">I4s4sI4s", 20, b"ftyp", b"XUNK", 0, b"hvc1")
+        f_hevc = SimpleUploadedFile("clip.mov", ftyp_hevc + b"\x00" * 32, content_type="video/quicktime")
+        self.assertIsNone(mv.validate_video(f_hevc))
+
+        f_webm = SimpleUploadedFile("clip.webm", b"\x1a\x45\xdf\xa3" + b"\x00" * 32, content_type="video/webm")
+        self.assertIsNone(mv.validate_video(f_webm))
+
+        f_bad = SimpleUploadedFile("fake.mp4", b"not a real video file at all", content_type="video/mp4")
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            mv.validate_video(f_bad)
+
+    def test_community_repost_privacy_activity_and_feed(self):
+        from communities.models import Community, CommunityPost, CommunityPostRepost
+        from notifications.models import Notification
+
+        pub_comm = Community.objects.create(name="ATBU Tech Club", description="Builders", creator=self.user, visibility="public")
+        priv_comm = Community.objects.create(name="Secret Lab", description="Private", creator=self.user, visibility="private")
+        pub_post = CommunityPost.objects.create(community=pub_comm, author=self.user, title="Hackathon", body="Register now!")
+        priv_post = CommunityPost.objects.create(community=priv_comm, author=self.user, title="Internal", body="Private notes")
+
+        self.client.force_authenticate(self.other)
+        # Private community post CANNOT be reposted publicly (403)
+        r_priv = self.client.post(f"/api/community-posts/{priv_post.pk}/repost/")
+        self.assertEqual(r_priv.status_code, 403)
+
+        # Public community post repost succeeds, increments count, notifies original author
+        r_pub = self.client.post(f"/api/community-posts/{pub_post.pk}/repost/")
+        self.assertEqual(r_pub.status_code, 201)
+        self.assertEqual(r_pub.json(), {"reposts": 1, "reposted": True})
+        self.assertTrue(Notification.objects.filter(user=self.user, actor=self.other, text__icontains="reposted").exists())
+
+        # Activity tab includes reposted item with reposted_by metadata
+        r_act = self.client.get(f"/api/communities/{pub_comm.slug}/posts/?tab=activity")
+        self.assertEqual(r_act.status_code, 200)
+        act_items = r_act.json()["results"]
+        self.assertTrue(any(it.get("reposted_by") and it["reposted_by"]["username"] == self.other.username for it in act_items))
+
+        # Main feed includes the public repost with reposted_by and NEVER leaks the private post
+        r_feed = self.client.get("/api/questions/")
+        self.assertEqual(r_feed.status_code, 200)
+        feed_items = r_feed.json()["results"]
+        self.assertTrue(any(it.get("reposted_by") and it.get("community_slug") == pub_comm.slug for it in feed_items))
+        self.assertFalse(any(it.get("community_slug") == priv_comm.slug for it in feed_items))
+
+        # Bookmark toggle works
+        r_bm = self.client.post(f"/api/community-posts/{pub_post.pk}/bookmark/")
+        self.assertEqual(r_bm.status_code, 200)
+        self.assertTrue(r_bm.json()["bookmarked"])
+
+        # Undo repost via DELETE removes repost
+        r_undo = self.client.delete(f"/api/community-posts/{pub_post.pk}/repost/")
+        self.assertEqual(r_undo.status_code, 200)
+        self.assertEqual(r_undo.json(), {"reposts": 0, "reposted": False})
+        self.assertEqual(CommunityPostRepost.objects.filter(post=pub_post).count(), 0)
+
+    def test_branded_emails_unsubscribe_and_push_safeguards(self):
+        from datetime import datetime, timezone as dt_tz
+        from config.email_templates import render_branded_email
+        from notifications.models import EmailBroadcast, PushBroadcast
+        from notifications.services import (
+            is_lagos_quiet_hours, make_unsubscribe_url, send_email_broadcast, send_push_broadcast,
+        )
+
+        # 1. Branded HTML email includes logo, tagline, ATBU/FUHSA/SAZU definition, OTP box & CTA fallback
+        html = render_branded_email(
+            subject="Verify your CampusNetwork email",
+            message="Hello Amina,\n\nVerification code: 482910\nDirect link: https://campusnetwork.com.ng/profile?verify_email=abc",
+        )
+        self.assertIn("https://campusnetwork.com.ng/cenet-logo.png", html)
+        self.assertIn("Your Campus. Your Community. Your Connection.", html)
+        self.assertIn("ATBU, FUHSA and SAZU", html)
+        self.assertIn("482910", html)
+        self.assertIn("https://campusnetwork.com.ng/profile?verify_email=abc", html)
+
+        # 2. Signed unsubscribe link opts user out of marketing broadcasts only
+        unsub_url = make_unsubscribe_url(self.other)
+        token = unsub_url.split("token=")[-1]
+        r_unsub = self.client.get(f"/api/auth/unsubscribe/?token={token}")
+        self.assertEqual(r_unsub.status_code, 200)
+        self.other.refresh_from_db()
+        self.assertTrue(self.other.marketing_emails_opt_out)
+
+        bc_email = EmailBroadcast.objects.create(
+            subject="Christmas on Campus",
+            heading="It's Christmas on Campus Network!",
+            body="See what students are talking about.",
+            audience=EmailBroadcast.Audience.ALL,
+        )
+        send_email_broadcast(bc_email, async_run=False)
+        bc_email.refresh_from_db()
+        # Only self.user receives it (self.other unsubscribed)
+        self.assertEqual(bc_email.sent_count, 1)
+
+        # 3. Quiet hours 22:00-07:00 WAT defers promotional push
+        lagos_23 = datetime(2026, 12, 16, 22, 30, tzinfo=dt_tz.utc)  # 23:30 WAT
+        lagos_14 = datetime(2026, 12, 16, 13, 0, tzinfo=dt_tz.utc)   # 14:00 WAT
+        self.assertTrue(is_lagos_quiet_hours(lagos_23))
+        self.assertFalse(is_lagos_quiet_hours(lagos_14))
+
+        bc_push = PushBroadcast.objects.create(
+            title="A new question needs your answer",
+            body="Is exam timetable out?",
+            deep_link="/feed",
+            is_promotional=True,
+        )
+        res_quiet = send_push_broadcast(bc_push, now=lagos_23)
+        self.assertTrue(res_quiet["deferred"])
+
+        # Daytime respects opt-out and 1/day cap
+        self.other.promo_push_opt_out = True
+        self.other.save(update_fields=["promo_push_opt_out"])
+        res_day1 = send_push_broadcast(bc_push, now=lagos_14)
+        self.assertEqual(res_day1["sent"], 1)
+        self.assertEqual(res_day1["skipped"], 1)
+
+        # Second promotional push same day is capped at 0 sent
+        bc_push2 = PushBroadcast.objects.create(
+            title="Second promo today",
+            body="Should be capped",
+            deep_link="/feed",
+            is_promotional=True,
+        )
+        res_day2 = send_push_broadcast(bc_push2, now=lagos_14)
+        self.assertEqual(res_day2["sent"], 0)
+        self.assertEqual(res_day2["skipped"], 2)

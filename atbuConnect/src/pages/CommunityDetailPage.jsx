@@ -4,21 +4,26 @@ import useSeo from "../hooks/useSeo";
 import { UNIVERSITIES } from "../university";
 import Ic from "../components/Ic";
 import { Modal, Skel } from "../components/ui/shared";
-import UserAvatar from "../components/ui/UserAvatar";
+import UserAvatar, { AvatarStack } from "../components/ui/UserAvatar";
 import VerifiedBadge from "../components/ui/VerifiedBadge";
 import RichTextView from "../components/ui/RichTextView";
 import RichComposer, { markupToHtml, stripMarkup } from "../components/ui/RichComposer";
 import AuthorPopover from "../components/feed/AuthorPopover";
 import {
   COMMUNITY_CATEGORIES, getCommunity, updateCommunity, followCommunity, unfollowCommunity, updateCommunityNotifs,
-  listCommunityPosts, createCommunityPost, likeCommunityPost, deleteCommunityPost,
-  listCommunityPostComments, createCommunityPostComment, reportCommunityPost,
-  listCommunityMembers, setCommunityRole,
+  listCommunityPosts, createCommunityPost, likeCommunityPost, repostCommunityPost, undoRepostCommunityPost,
+  bookmarkCommunityPost, deleteCommunityPost, listCommunityPostComments, createCommunityPostComment,
+  reportCommunityPost, listCommunityMembers, setCommunityRole,
 } from "../api/communities";
 
-function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfile, onOpenMention }) {
-  const [liked, setLiked] = useState(post.liked);
-  const [likes, setLikes] = useState(post.likes);
+function CommunityPostCard({ post, communityVisibility, user, onLogin, toast, onDeleted, onOpenProfile, onOpenMention }) {
+  const [liked, setLiked] = useState(!!post.liked);
+  const [likes, setLikes] = useState(post.likes || 0);
+  const [reposted, setReposted] = useState(!!post.reposted);
+  const [reposts, setReposts] = useState(post.reposts_count || 0);
+  const [repostMenu, setRepostMenu] = useState(false);
+  const [bookmarked, setBookmarked] = useState(!!post.bookmarked);
+  const [moreMenu, setMoreMenu] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState([]);
   const [cLoading, setCLoading] = useState(false);
@@ -28,12 +33,54 @@ function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfil
 
   const toggleLike = async () => {
     if (!user) { onLogin("like community posts"); return; }
-    setLiked((x) => !x);
-    setLikes((n) => (liked ? n - 1 : n + 1));
+    const prevLiked = liked;
+    const prevLikes = likes;
+    setLiked(!prevLiked);
+    setLikes(prevLiked ? Math.max(0, prevLikes - 1) : prevLikes + 1);
     try {
       const r = await likeCommunityPost(post.id);
       setLiked(r.liked); setLikes(r.likes);
-    } catch { toast("Could not update like.", "error"); }
+    } catch {
+      setLiked(prevLiked); setLikes(prevLikes);
+      toast("Could not update like.", "error");
+    }
+  };
+
+  const handleRepostAction = async (undo = false) => {
+    setRepostMenu(false);
+    if (!user) { onLogin("repost community posts"); return; }
+    if (communityVisibility === "private") {
+      toast("Posts in private communities cannot be reposted publicly.", "info");
+      return;
+    }
+    const prevR = reposted;
+    const prevN = reposts;
+    const nextR = !undo;
+    setReposted(nextR);
+    setReposts(nextR ? prevN + (prevR ? 0 : 1) : Math.max(0, prevN - (prevR ? 1 : 0)));
+    try {
+      const r = undo ? await undoRepostCommunityPost(post.id) : await repostCommunityPost(post.id);
+      setReposted(!!r.reposted);
+      setReposts(r.reposts ?? prevN);
+      toast(r.reposted ? "Reposted to campus feed!" : "Repost removed.", "success");
+    } catch (e) {
+      setReposted(prevR);
+      setReposts(prevN);
+      toast(e.message || "Could not update repost.", "error");
+    }
+  };
+
+  const toggleBookmark = async () => {
+    if (!user) { onLogin("bookmark community posts"); return; }
+    const prev = bookmarked;
+    setBookmarked(!prev);
+    try {
+      const r = await bookmarkCommunityPost(post.id);
+      setBookmarked(!!r.bookmarked);
+    } catch {
+      setBookmarked(prev);
+      toast("Could not update bookmark.", "error");
+    }
   };
 
   const toggleComments = async () => {
@@ -74,7 +121,17 @@ function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfil
   };
 
   return (
-    <article className="fcard fu">
+    <article className="fcard fu cpost-card">
+      {post.reposted_by && (
+        <div className="cpost-repost-banner">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+          <span>{post.reposted_by.name || `@${post.reposted_by.username}`} reposted</span>
+        </div>
+      )}
+
       <header className="fcard-head">
         <button type="button" onClick={(e) => post.user?.id && onOpenProfile({ userId: post.user.id, anchor: e.currentTarget })}>
           <UserAvatar src={post.user?.avatar_url} av={post.user?.av} bg={post.user?.bg} size={42} />
@@ -91,9 +148,6 @@ function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfil
         </div>
         <div className="fcard-badges">
           {post.is_important && <span className="badge-promo">Announcement</span>}
-          {post.can_manage && (
-            <button type="button" className="qa-icon" onClick={handleDelete} aria-label="Delete post"><Ic n="trash" s={15} c="#DC2626" /></button>
-          )}
         </div>
       </header>
 
@@ -105,18 +159,71 @@ function CommunityPostCard({ post, user, onLogin, toast, onDeleted, onOpenProfil
         </div>
       )}
 
-      <footer className="fcard-foot">
-        <div className="fcard-actions">
-          <button type="button" className={`qa-btn${liked ? " liked" : ""}`} onClick={toggleLike}>
-            <Ic n="heart" s={14} c={liked ? "#EF4444" : "currentColor"} /> {likes}
-          </button>
-          <button type="button" className="qa-btn" onClick={toggleComments}>
-            <Ic n="msg" s={14} /> {cCount}
-          </button>
-        </div>
-        <button type="button" className="qa-btn" onClick={handleReport} title="Report post">
-          <Ic n="flag" s={13} /> Report
+      {/* §11 Action row: comment · repost · like · bookmark · more */}
+      <footer className="cpost-actions-row">
+        <button type="button" className="cpost-act cn-press" onClick={toggleComments} aria-label="Comments">
+          <Ic n="msg" s={16} />
+          <span>{cCount > 0 ? cCount : ""}</span>
         </button>
+
+        <div className="cpost-act-wrap">
+          <button
+            type="button"
+            className={`cpost-act cn-press${reposted ? " is-reposted" : ""}`}
+            onClick={() => setRepostMenu((v) => !v)}
+            disabled={communityVisibility === "private"}
+            title={communityVisibility === "private" ? "Private community posts cannot be reposted" : "Repost"}
+            aria-label="Repost"
+            aria-expanded={repostMenu}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+            <span>{reposts > 0 ? reposts : ""}</span>
+          </button>
+          {repostMenu && (
+            <div className="cpost-popover cn-modal-surface" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="cpost-pop-item"
+                onClick={() => handleRepostAction(reposted)}
+              >
+                {reposted ? "Undo repost" : "Repost to feed"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button type="button" className={`cpost-act cn-press${liked ? " is-liked" : ""}`} onClick={toggleLike} aria-label="Like">
+          <Ic n="heart" s={16} c={liked ? "#EF4444" : "currentColor"} />
+          <span>{likes > 0 ? likes : ""}</span>
+        </button>
+
+        <button type="button" className={`cpost-act cn-press${bookmarked ? " is-saved" : ""}`} onClick={toggleBookmark} aria-label="Bookmark">
+          <Ic n="bookmark" s={16} c={bookmarked ? "var(--accent)" : "currentColor"} />
+        </button>
+
+        <div className="cpost-act-wrap">
+          <button type="button" className="cpost-act cn-press" onClick={() => setMoreMenu((v) => !v)} aria-label="More options" aria-expanded={moreMenu}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+            </svg>
+          </button>
+          {moreMenu && (
+            <div className="cpost-popover cpost-popover--right cn-modal-surface" role="menu">
+              <button type="button" role="menuitem" className="cpost-pop-item" onClick={() => { setMoreMenu(false); handleReport(); }}>
+                Report post
+              </button>
+              {post.can_manage && (
+                <button type="button" role="menuitem" className="cpost-pop-item is-danger" onClick={() => { setMoreMenu(false); handleDelete(); }}>
+                  Delete post
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </footer>
 
       {commentsOpen && (
@@ -170,8 +277,10 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
       : {}
   );
   const [posts, setPosts] = useState([]);
+  const [tab, setTab] = useState("activity"); // activity | posts | likes
   const [sort, setSort] = useState("recent");
   const [loading, setLoading] = useState(true);
+  const [headMenuOpen, setHeadMenuOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [members, setMembers] = useState([]);
   const [profileTarget, setProfileTarget] = useState(null);
@@ -188,11 +297,11 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
 
   const loadAll = useCallback(() => {
     setLoading(true);
-    Promise.all([getCommunity(slug), listCommunityPosts(slug, { sort })])
+    Promise.all([getCommunity(slug), listCommunityPosts(slug, { sort, tab })])
       .then(([c, p]) => { setComm(c); setPosts(p.results); })
       .catch(() => { toast("Community not found.", "error"); navigate("/communities"); })
       .finally(() => setLoading(false));
-  }, [slug, sort, navigate, toast]);
+  }, [slug, sort, tab, navigate, toast]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -253,86 +362,195 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
     );
   }
 
+  const shareCommunity = async () => {
+    const shareUrl = `${window.location.origin}/communities/${comm.slug}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: comm.name, text: comm.description, url: shareUrl });
+      } else {
+        await navigator.clipboard?.writeText(shareUrl);
+        toast("Community link copied!", "success");
+      }
+    } catch { /* cancelled */ }
+  };
+
+  const tabIndex = tab === "activity" ? 0 : tab === "posts" ? 1 : 2;
+
   return (
     <div className="comm-page">
-      <button type="button" className="btn btn-ghost" style={{ marginBottom: 12 }} onClick={() => navigate("/communities")}>
-        <Ic n="arrowL" s={15} /> All Communities
-      </button>
-
-      {/* Community Hero Card */}
-      <section className="raised fu" style={{ overflow: "hidden", marginBottom: 20 }}>
+      {/* §10 Channel Head Redesign ("Channel Head" reference) */}
+      <section className="raised ch-head fu">
+        {/* Cover banner with circular Back & Overflow menu */}
         <div
+          className="ch-cover"
           style={{
-            height: 170,
-            background: comm.cover_url ? undefined : `linear-gradient(135deg, ${comm.accent_color || "#2563EB"}, #0E1A33)`,
-            position: "relative",
+            background: comm.cover_url
+              ? undefined
+              : `linear-gradient(135deg, ${comm.accent_color || "#2563EB"}, #0E1A33)`,
           }}
         >
-          {comm.cover_url && <img src={comm.cover_url} alt={comm.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+          {comm.cover_url && <img src={comm.cover_url} alt={comm.name} />}
+          <div className="ch-topbar">
+            <button type="button" className="ch-circle-btn cn-press" onClick={() => navigate("/communities")} aria-label="Back to Communities">
+              <Ic n="arrowL" s={18} />
+            </button>
+            <div style={{ position: "relative" }}>
+              <button
+                type="button"
+                className="ch-circle-btn cn-press"
+                onClick={() => setHeadMenuOpen((v) => !v)}
+                aria-label="Community options"
+                aria-expanded={headMenuOpen}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+                </svg>
+              </button>
+              {headMenuOpen && (
+                <div className="cpost-popover cpost-popover--right cn-modal-surface" style={{ top: 48 }} role="menu">
+                  <button type="button" role="menuitem" className="cpost-pop-item" onClick={() => { setHeadMenuOpen(false); openMembers(); }}>
+                    View members ({comm.followers_count})
+                  </button>
+                  <button type="button" role="menuitem" className="cpost-pop-item" onClick={() => { setHeadMenuOpen(false); shareCommunity(); }}>
+                    Share community link
+                  </button>
+                  {(comm.my_role === "owner" || user?.role === "admin") && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="cpost-pop-item"
+                      onClick={() => {
+                        setHeadMenuOpen(false);
+                        setEditForm({
+                          name: comm.name || "",
+                          description: comm.description || "",
+                          category: comm.category || "Campus Life",
+                          rules: comm.rules || "",
+                          avatar: null,
+                          cover: null,
+                        });
+                        setEditOpen(true);
+                      }}
+                    >
+                      Edit community
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div style={{ padding: "0 clamp(14px,3vw,24px) 22px", position: "relative" }}>
-          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: -38, marginBottom: 12 }}>
-            <div className="comm-av" style={{ width: 80, height: 80, fontSize: 28, border: "4px solid var(--surf)", background: comm.accent_color || "#2563EB", boxShadow: "var(--sh-2)", flexShrink: 0 }}>
-              {comm.avatar_url ? <img src={comm.avatar_url} alt={comm.name} /> : <span>{(comm.name || "C")[0]}</span>}
+        <div className="ch-body">
+          {/* Title block left + Community Avatar right */}
+          <div className="ch-identity">
+            <div className="ch-identity-txt">
+              <h1 className="ch-name">
+                <span>{comm.name}</span>
+                {comm.is_official && <VerifiedBadge size={18} />}
+              </h1>
+              <div className="ch-handle">@{comm.slug}</div>
             </div>
+            <div className="ch-avatar" style={{ background: comm.accent_color || "#2563EB" }}>
+              {comm.avatar_url ? <img src={comm.avatar_url} alt={comm.name} /> : <span>{(comm.name || "C")[0].toUpperCase()}</span>}
+            </div>
+          </div>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 44 }}>
-              {(comm.my_role === "owner" || user?.role === "admin") && (
-                <button
-                  type="button"
-                  className="btn btn-out"
-                  style={{ height: 38, minHeight: 38, padding: "0 14px", fontSize: 13 }}
-                  onClick={() => {
-                    setEditForm({
-                      name: comm.name || "",
-                      description: comm.description || "",
-                      category: comm.category || "Campus Life",
-                      rules: comm.rules || "",
-                      avatar: null,
-                      cover: null,
-                    });
-                    setEditOpen(true);
-                  }}
-                >
-                  <Ic n="edit" s={14} /> Edit Community
-                </button>
-              )}
-              {comm.is_following && (
-                <select
-                  className="inp"
-                  style={{ height: 38, width: "auto", fontSize: 13, padding: "0 30px 0 12px" }}
-                  value={comm.notif_level || "all"}
-                  onChange={(e) => changeNotif(e.target.value)}
-                  aria-label="Community notification preferences"
-                >
-                  <option value="all">Notifs: All posts</option>
-                  <option value="important">Notifs: Important only</option>
-                  <option value="none">Notifs: Muted</option>
-                </select>
-              )}
-              <button type="button" className="btn btn-out" style={{ height: 38, minHeight: 38, padding: "0 14px", fontSize: 13 }} onClick={openMembers}>
-                <Ic n="users" s={14} /> Followers
+          <p className="ch-bio">{comm.description}</p>
+
+          {/* Overlapping member avatar stack + count */}
+          <button type="button" className="ch-members-row cn-press" onClick={openMembers}>
+            <AvatarStack items={comm.member_avatars || []} size="xs" max={4} />
+            <span>
+              <strong>{comm.followers_count}</strong> {comm.followers_count === 1 ? "member" : "members"} · {comm.posts_count} posts
+            </span>
+          </button>
+
+          {/* Primary Join/Joined button + Share button */}
+          <div className="ch-cta-row">
+            {comm.my_role === "owner" ? (
+              <button
+                type="button"
+                className="ch-join-btn is-joined cn-press"
+                onClick={() => {
+                  setEditForm({
+                    name: comm.name || "",
+                    description: comm.description || "",
+                    category: comm.category || "Campus Life",
+                    rules: comm.rules || "",
+                    avatar: null,
+                    cover: null,
+                  });
+                  setEditOpen(true);
+                }}
+              >
+                Manage Community
               </button>
-              {comm.my_role !== "owner" && (
-                <button type="button" className={`btn ${comm.is_following ? "btn-out" : "btn-navy"}`} style={{ height: 38, minHeight: 38, padding: "0 16px", fontSize: 13 }} onClick={toggleFollow}>
-                  {comm.is_following ? "Following" : "Follow"}
-                </button>
-              )}
-            </div>
+            ) : (
+              <button
+                type="button"
+                className={`ch-join-btn cn-press${comm.is_following ? " is-joined" : ""}`}
+                onClick={toggleFollow}
+              >
+                {comm.is_following ? "Joined" : "Join Community"}
+              </button>
+            )}
+            <button type="button" className="ch-share-btn cn-press" onClick={shareCommunity} aria-label="Share community">
+              <Ic n="send" s={17} />
+            </button>
+            {comm.is_following && (
+              <select
+                className="inp ch-notif-sel"
+                value={comm.notif_level || "all"}
+                onChange={(e) => changeNotif(e.target.value)}
+                aria-label="Community notification preferences"
+              >
+                <option value="all">All alerts</option>
+                <option value="important">Important</option>
+                <option value="none">Muted</option>
+              </select>
+            )}
           </div>
 
-          <div style={{ marginBottom: 10 }}>
-            <h1 style={{ fontSize: "clamp(20px,3vw,26px)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", color: "var(--txt)", marginBottom: 4 }}>
-              <span>{comm.name}</span>
-              {comm.is_official && <span className="comm-official">Official</span>}
-            </h1>
-            <div style={{ fontSize: 13, color: "var(--mut)" }}>
-              {comm.category} · {comm.followers_count} followers · {comm.posts_count} posts
+          {/* Rounded info card (Category / Created by) */}
+          <button type="button" className="ch-info-card cn-press" onClick={openMembers}>
+            <div className="ch-info-av" style={{ background: comm.accent_color || "#2563EB" }}>
+              {comm.avatar_url ? <img src={comm.avatar_url} alt="" /> : <span>{(comm.name || "C")[0].toUpperCase()}</span>}
             </div>
-          </div>
+            <div className="ch-info-txt">
+              <strong>{comm.category}</strong>
+              <span>
+                {comm.creator_info?.name ? `Created by ${comm.creator_info.name}` : "Campus Community"}
+                {comm.visibility === "private" ? " · Private" : " · Public"}
+              </span>
+            </div>
+            <Ic n="arrow" s={16} c="var(--faint)" />
+          </button>
 
-          <p style={{ fontSize: 14.5, color: "var(--mut)", lineHeight: 1.65 }}>{comm.description}</p>
+          {/* Sliding indicator Tab Bar: Activity · Posts · Likes */}
+          <div className="ch-tabs" role="tablist" aria-label="Community views">
+            {[
+              { id: "activity", label: "Activity" },
+              { id: "posts", label: "Posts" },
+              { id: "likes", label: "Likes" },
+            ].map((tb) => (
+              <button
+                key={tb.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === tb.id}
+                className={`ch-tab${tab === tb.id ? " on" : ""}`}
+                onClick={() => setTab(tb.id)}
+              >
+                {tb.label}
+              </button>
+            ))}
+            <span
+              className="ch-tab-indicator"
+              style={{ transform: `translate3d(${tabIndex * 100}%, 0, 0)` }}
+              aria-hidden="true"
+            />
+          </div>
         </div>
       </section>
 
@@ -388,8 +606,9 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
           ) : (
             posts.map((p) => (
               <CommunityPostCard
-                key={p.id}
+                key={p.activity_key || p.id}
                 post={p}
+                communityVisibility={comm.visibility}
                 user={user}
                 onLogin={onLogin}
                 toast={toast}

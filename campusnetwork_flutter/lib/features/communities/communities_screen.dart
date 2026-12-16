@@ -7,15 +7,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
+import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/widgets/cn_avatar.dart';
 import '../../core/widgets/form_templates.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/rich_mention_text.dart';
+import '../../core/widgets/section_landings.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/landing_screen.dart';
@@ -56,14 +60,29 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
   String _sort = 'popular';
   String _search = '';
   bool _loading = true;
+  bool _showLanding = false;
   Timer? _debounce;
   final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _checkLanding();
     _load();
     _loadAds();
+  }
+
+  Future<void> _checkLanding() async {
+    if (widget.mineOnly) return;
+    final uid = ref.read(authProvider).user?.id;
+    final show = await shouldShowSectionLanding('communities', uid);
+    if (mounted && show) setState(() => _showLanding = true);
+  }
+
+  void _dismissLanding() {
+    final uid = ref.read(authProvider).user?.id;
+    markSectionLandingSeen('communities', uid);
+    setState(() => _showLanding = false);
   }
 
   @override
@@ -223,6 +242,13 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
     final cn = context.cn;
     final featured = _list.isNotEmpty ? _list.first : null;
 
+    if (_showLanding && !widget.mineOnly) {
+      return Scaffold(
+        backgroundColor: cn.bg,
+        body: CommunitiesLandingView(onContinue: _dismissLanding),
+      );
+    }
+
     return Scaffold(
       backgroundColor: cn.bg,
       appBar: AppBar(
@@ -231,12 +257,18 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
           style: TextStyle(fontWeight: FontWeight.w900, color: cn.textPrimary),
         ),
         actions: [
-          if (!widget.mineOnly)
+          if (!widget.mineOnly) ...[
+            IconButton(
+              tooltip: 'About Communities',
+              icon: Icon(Icons.info_outline_rounded, color: cn.textMuted),
+              onPressed: () => setState(() => _showLanding = true),
+            ),
             TextButton.icon(
               onPressed: _openCreateModal,
               icon: Icon(Icons.add_circle_outline_rounded, size: 18, color: cn.accentLight),
               label: Text('Create', style: TextStyle(color: cn.accentLight, fontWeight: FontWeight.w800)),
             ),
+          ],
         ],
       ),
       body: RefreshIndicator(
@@ -591,6 +623,7 @@ class CommunityDetailScreen extends ConsumerStatefulWidget {
 class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
   Map<String, dynamic>? _comm;
   List<Map<String, dynamic>> _posts = [];
+  String _tab = 'activity'; // activity | posts | likes
   bool _loading = true;
   String? _error;
 
@@ -609,7 +642,7 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
       final api = ref.read(apiClientProvider);
       final res = await Future.wait([
         api.dio.get('/communities/${widget.slug}/'),
-        api.dio.get('/communities/${widget.slug}/posts/'),
+        api.dio.get('/communities/${widget.slug}/posts/', queryParameters: {'tab': _tab}),
       ]);
       final comm = Map<String, dynamic>.from(res[0].data as Map);
       final rawPosts = res[1].data is List ? res[1].data as List : (res[1].data['results'] as List? ?? []);
@@ -622,6 +655,175 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _loadTabPosts(String nextTab) async {
+    if (_tab == nextTab) return;
+    setState(() => _tab = nextTab);
+    try {
+      final res = await ref.read(apiClientProvider).dio.get(
+            '/communities/${widget.slug}/posts/',
+            queryParameters: {'tab': nextTab},
+          );
+      final rawPosts = res.data is List ? res.data as List : (res.data['results'] as List? ?? []);
+      if (mounted) {
+        setState(() {
+          _posts = rawPosts.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _togglePostRepost(Map<String, dynamic> post, {required bool undo}) async {
+    if (ref.read(authProvider).user == null) {
+      showAuthSheet(context);
+      return;
+    }
+    if ((_comm?['visibility'] ?? 'public') == 'private') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Posts from private communities cannot be reposted publicly.')),
+      );
+      return;
+    }
+    final postId = (post['id'] as num?)?.toInt();
+    if (postId == null) return;
+    HapticFeedback.lightImpact();
+
+    final prevR = post['reposted'] == true;
+    final prevN = (post['reposts_count'] as num?)?.toInt() ?? 0;
+    final nextR = !undo;
+    setState(() {
+      post['reposted'] = nextR;
+      post['reposts_count'] = nextR ? prevN + (prevR ? 0 : 1) : (prevN - (prevR ? 1 : 0)).clamp(0, 999999);
+    });
+
+    try {
+      final api = ref.read(apiClientProvider);
+      final res = undo
+          ? await api.dio.delete('/community-posts/$postId/repost/')
+          : await api.dio.post('/community-posts/$postId/repost/');
+      if (mounted && res.data is Map) {
+        setState(() {
+          post['reposted'] = res.data['reposted'] == true;
+          post['reposts_count'] = (res.data['reposts'] as num?)?.toInt() ?? post['reposts_count'];
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(post['reposted'] == true ? 'Reposted to campus feed!' : 'Repost removed.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          post['reposted'] = prevR;
+          post['reposts_count'] = prevN;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+      }
+    }
+  }
+
+  Future<void> _togglePostBookmark(Map<String, dynamic> post) async {
+    if (ref.read(authProvider).user == null) {
+      showAuthSheet(context);
+      return;
+    }
+    final postId = (post['id'] as num?)?.toInt();
+    if (postId == null) return;
+    HapticFeedback.selectionClick();
+    final prev = post['bookmarked'] == true;
+    setState(() => post['bookmarked'] = !prev);
+    try {
+      final res = await ref.read(apiClientProvider).dio.post('/community-posts/$postId/bookmark/');
+      if (mounted && res.data is Map) {
+        setState(() => post['bookmarked'] = res.data['bookmarked'] == true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => post['bookmarked'] = prev);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+      }
+    }
+  }
+
+  void _openRepostSheet(Map<String, dynamic> post) {
+    final isReposted = post['reposted'] == true;
+    AppBottomSheet.show(
+      context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.repeat_rounded, color: isReposted ? ctx.cn.danger : const Color(0xFF10B981)),
+              title: Text(
+                isReposted ? 'Undo repost' : 'Repost to campus feed',
+                style: TextStyle(fontWeight: FontWeight.w800, color: ctx.cn.textPrimary),
+              ),
+              subtitle: Text(
+                isReposted ? 'Remove this repost from your activity and campus feed' : 'Share this update with students on the main feed',
+                style: TextStyle(color: ctx.cn.textMuted, fontSize: 12.5),
+              ),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _togglePostRepost(post, undo: isReposted);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openPostMore(Map<String, dynamic> post) {
+    final postId = (post['id'] as num?)?.toInt();
+    if (postId == null) return;
+    AppBottomSheet.show(
+      context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.flag_outlined, color: ctx.cn.textMuted),
+              title: Text('Report post', style: TextStyle(fontWeight: FontWeight.w700, color: ctx.cn.textPrimary)),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                try {
+                  await ref.read(apiClientProvider).dio.post(
+                        '/community-posts/$postId/report/',
+                        data: {'reason': 'Reported from CampusNetwork app'},
+                      );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post reported for moderation.')));
+                  }
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+                }
+              },
+            ),
+            if (post['can_manage'] == true)
+              ListTile(
+                leading: Icon(Icons.delete_outline_rounded, color: ctx.cn.danger),
+                title: Text('Delete post', style: TextStyle(fontWeight: FontWeight.w700, color: ctx.cn.danger)),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  try {
+                    await ref.read(apiClientProvider).dio.delete('/community-posts/$postId/');
+                    if (mounted) {
+                      setState(() => _posts.removeWhere((x) => x['id'] == postId));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post deleted.')));
+                    }
+                  } catch (e) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleFollow() async {
@@ -925,142 +1127,343 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
     final canManage = comm?['can_manage'] == true || myRole == 'owner' || myRole == 'admin';
     final accentColor = hexToColor((comm?['accent_color'] ?? '#2563EB').toString());
     final coverUrl = normalizeMediaUrl(comm?['cover_url']?.toString() ?? comm?['cover_image']?.toString());
+    final rawMemberAvs = (comm?['member_avatars'] as List? ?? const []).whereType<Map>().toList();
+    final tabIdx = _tab == 'activity' ? 0 : (_tab == 'posts' ? 1 : 2);
 
     return Scaffold(
       backgroundColor: cn.bg,
-      appBar: AppBar(
-        title: Text((comm?['name'] ?? 'Community').toString(), style: TextStyle(fontWeight: FontWeight.w900, color: cn.textPrimary)),
-        actions: [
-          if (canManage)
-            IconButton(
-              icon: Icon(Icons.tune_rounded, color: cn.textPrimary),
-              tooltip: 'Edit Community',
-              onPressed: _openEditCommunity,
-            ),
-          if (canPublish)
-            IconButton(
-              icon: Icon(Icons.edit_note_rounded, color: cn.accentLight),
-              tooltip: 'Publish Post',
-              onPressed: _openPublishPost,
-            ),
-        ],
-      ),
       body: _loading
-          ? const Padding(padding: EdgeInsets.all(16), child: FeedSkeletonList(count: 3))
+          ? const SafeArea(child: Padding(padding: EdgeInsets.all(16), child: FeedSkeletonList(count: 3)))
           : _error != null || comm == null
-              ? Center(child: Text(_error ?? 'Community not found', style: TextStyle(color: cn.danger)))
+              ? SafeArea(child: Center(child: Text(_error ?? 'Community not found', style: TextStyle(color: cn.danger))))
               : RefreshIndicator(
                   color: cn.accent,
                   onRefresh: _load,
                   child: ListView(
                     padding: const EdgeInsets.only(bottom: 48),
                     children: [
-                      if (coverUrl != null && coverUrl.isNotEmpty)
-                        SizedBox(
-                          height: 136,
-                          width: double.infinity,
-                          child: CachedNetworkImage(
-                            imageUrl: coverUrl,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                      // §10 Channel Head Redesign ("Channel Head" reference)
+                      Stack(
+                        children: [
+                          SizedBox(
+                            height: 150,
+                            width: double.infinity,
+                            child: (coverUrl != null && coverUrl.isNotEmpty)
+                                ? CachedNetworkImage(
+                                    imageUrl: coverUrl,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (_, __, ___) => Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(colors: [accentColor, const Color(0xFF0E1A33)]),
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [accentColor, const Color(0xFF0E1A33)],
+                                      ),
+                                    ),
+                                  ),
                           ),
-                        ),
-                      // Header banner
+                          SafeArea(
+                            bottom: false,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              child: Row(
+                                children: [
+                                  CnPressable(
+                                    onTap: () => context.pop(),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.48),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (canPublish)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: CnPressable(
+                                        onTap: _openPublishPost,
+                                        child: Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.48),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 21),
+                                        ),
+                                      ),
+                                    ),
+                                  PopupMenuButton<String>(
+                                    icon: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.48),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 20),
+                                    ),
+                                    onSelected: (v) {
+                                      if (v == 'edit') _openEditCommunity();
+                                      if (v == 'share') {
+                                        Share.share('${comm['name']} on CampusNetwork: $kWebOrigin/communities/${comm['slug']}');
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      const PopupMenuItem(value: 'share', child: Text('Share community')),
+                                      if (canManage) const PopupMenuItem(value: 'edit', child: Text('Edit community')),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
                       Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              accentColor.withValues(alpha: 0.25),
-                              cn.surface,
-                            ],
-                          ),
-                          border: Border(bottom: BorderSide(color: cn.divider, width: 0.6)),
-                        ),
+                        color: cn.surface,
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Title + verified badge on left, Community Avatar on right
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                UserAvatar(
-                                  url: normalizeMediaUrl(comm['avatar_url']?.toString()),
-                                  initials: (comm['name'] ?? 'C').toString(),
-                                  bgHex: (comm['accent_color'] ?? '#2563EB').toString(),
-                                  size: 56,
-                                ),
-                                const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        (comm['name'] ?? '').toString(),
-                                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: cn.textPrimary),
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              (comm['name'] ?? '').toString(),
+                                              style: TextStyle(
+                                                fontSize: 23,
+                                                fontWeight: FontWeight.w900,
+                                                height: 1.16,
+                                                letterSpacing: -0.4,
+                                                color: cn.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          if (comm['is_official'] == true) ...[
+                                            const SizedBox(width: 6),
+                                            const BadgeRow(isVerifiedStudent: true, size: 17),
+                                          ],
+                                        ],
                                       ),
+                                      const SizedBox(height: 3),
                                       Text(
-                                        '${comm['category']} · ${comm['followers_count'] ?? 0} members',
-                                        style: TextStyle(color: cn.textMuted, fontSize: 13),
+                                        '@${comm['slug'] ?? widget.slug}',
+                                        style: TextStyle(color: cn.textMuted, fontSize: 13.5, fontWeight: FontWeight.w600),
                                       ),
                                     ],
                                   ),
                                 ),
-                                LiquidTap(
-                                  onTap: _toggleFollow,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                                    decoration: BoxDecoration(
-                                      color: comm['is_following'] == true ? cn.surfaceHigh : cn.accent,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      comm['is_following'] == true ? 'Joined' : 'Join',
-                                      style: TextStyle(
-                                        color: comm['is_following'] == true ? cn.textPrimary : Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
+                                const SizedBox(width: 12),
+                                CnAvatar(
+                                  imageUrl: normalizeMediaUrl(comm['avatar_url']?.toString()),
+                                  name: (comm['name'] ?? 'C').toString(),
+                                  bgHex: (comm['accent_color'] ?? '#2563EB').toString(),
+                                  customSize: 60,
+                                ),
+                              ],
+                            ),
+
+                            if ((comm['description'] ?? '').toString().isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                comm['description'].toString(),
+                                style: TextStyle(color: cn.textPrimary, fontSize: 14, height: 1.48),
+                              ),
+                            ],
+
+                            const SizedBox(height: 12),
+                            // Member avatar stack + count
+                            Row(
+                              children: [
+                                if (rawMemberAvs.isNotEmpty) ...[
+                                  CnAvatarStack(
+                                    size: CnAvatarSize.xs,
+                                    avatars: [
+                                      for (final m in rawMemberAvs.take(4))
+                                        CnAvatar(
+                                          imageUrl: normalizeMediaUrl(m['avatar_url']?.toString()),
+                                          initials: (m['av'] ?? m['name'] ?? '?').toString(),
+                                          bgHex: (m['bg'] ?? '#2563EB').toString(),
+                                          size: CnAvatarSize.xs,
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
+                                Text(
+                                  '${comm['followers_count'] ?? 0} members · ${comm['posts_count'] ?? 0} posts',
+                                  style: TextStyle(color: cn.textMuted, fontSize: 13, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 14),
+                            // Full-width primary Join/Joined button + Share icon button
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: CnPressable(
+                                    onTap: _toggleFollow,
+                                    child: Container(
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: comm['is_following'] == true ? cn.surfaceHigh : cn.accent,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: comm['is_following'] == true ? Border.all(color: cn.borderSubtle) : null,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        comm['is_following'] == true ? 'Joined' : 'Join Community',
+                                        style: TextStyle(
+                                          color: comm['is_following'] == true ? cn.textPrimary : Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
+                                CnPressable(
+                                  onTap: () => Share.share('${comm['name']} on CampusNetwork: $kWebOrigin/communities/${comm['slug']}'),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: cn.surfaceHigh,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: cn.borderSubtle),
+                                    ),
+                                    child: Icon(Icons.send_rounded, size: 18, color: cn.textPrimary),
+                                  ),
+                                ),
                               ],
                             ),
-                            if ((comm['description'] ?? '').toString().isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                comm['description'].toString(),
-                                style: TextStyle(color: cn.textPrimary, fontSize: 14, height: 1.45),
+
+                            const SizedBox(height: 14),
+                            // Rounded info card (Category / Creator)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: cn.surfaceRecessed,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: cn.borderSubtle),
                               ),
-                            ],
-                            if ((comm['rules'] ?? '').toString().isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: cn.surfaceRecessed,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Row(
+                                children: [
+                                  CnAvatar(
+                                    imageUrl: normalizeMediaUrl(comm['avatar_url']?.toString()),
+                                    name: (comm['name'] ?? 'C').toString(),
+                                    bgHex: (comm['accent_color'] ?? '#2563EB').toString(),
+                                    size: CnAvatarSize.md,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          (comm['category'] ?? 'Campus Life').toString(),
+                                          style: TextStyle(color: cn.textPrimary, fontWeight: FontWeight.w800, fontSize: 14),
+                                        ),
+                                        Text(
+                                          comm['creator_info'] is Map && (comm['creator_info']['name'] ?? '').toString().isNotEmpty
+                                              ? 'By ${comm['creator_info']['name']}'
+                                              : (comm['visibility'] == 'private' ? 'Private Community' : 'Public Community'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: cn.textMuted, fontSize: 12.5),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(Icons.chevron_right_rounded, color: cn.textFaint),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 14),
+                            // Sliding indicator Tab Bar: Activity · Posts · Likes
+                            Column(
+                              children: [
+                                Row(
                                   children: [
-                                    Text('Rules', style: TextStyle(color: cn.accentLight, fontWeight: FontWeight.w800, fontSize: 12)),
-                                    const SizedBox(height: 4),
-                                    Text(comm['rules'].toString(), style: TextStyle(color: cn.textMuted, fontSize: 12.5, height: 1.4)),
+                                    for (final item in const [('activity', 'Activity'), ('posts', 'Posts'), ('likes', 'Likes')])
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => _loadTabPosts(item.$1),
+                                          child: Container(
+                                            height: 44,
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              item.$2,
+                                              style: TextStyle(
+                                                fontWeight: _tab == item.$1 ? FontWeight.w800 : FontWeight.w600,
+                                                fontSize: 14,
+                                                color: _tab == item.$1 ? cn.textPrimary : cn.textMuted,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
-                              ),
-                            ],
+                                LayoutBuilder(
+                                  builder: (_, c) {
+                                    final w = c.maxWidth / 3;
+                                    return Stack(
+                                      children: [
+                                        Container(height: 1, color: cn.divider),
+                                        AnimatedPositioned(
+                                          duration: CnMotion.duration(context, const Duration(milliseconds: 240)),
+                                          curve: CnMotion.easeOut,
+                                          left: tabIdx * w,
+                                          bottom: 0,
+                                          child: Container(
+                                            width: w,
+                                            height: 2.5,
+                                            decoration: BoxDecoration(
+                                              color: cn.textPrimary,
+                                              borderRadius: BorderRadius.circular(99),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
+
                       const SizedBox(height: 14),
                       if (_posts.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(28),
                           child: Center(
-                            child: Text('No posts in this community yet.', style: TextStyle(color: cn.textMuted)),
+                            child: Text('No posts in this tab yet.', style: TextStyle(color: cn.textMuted)),
                           ),
                         )
                       else
@@ -1077,6 +1480,9 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
                                     currentUserId: currentUserId,
                                     onLike: () => _togglePostLike(p),
                                     onComment: () => _openPostComments(p),
+                                    onRepost: () => _openRepostSheet(p),
+                                    onBookmark: () => _togglePostBookmark(p),
+                                    onMore: () => _openPostMore(p),
                                   ),
                                 ),
                             ],
@@ -1099,6 +1505,9 @@ class _ClayCommunityPostCard extends StatelessWidget {
     required this.currentUserId,
     required this.onLike,
     required this.onComment,
+    required this.onRepost,
+    required this.onBookmark,
+    required this.onMore,
   });
 
   final Map<String, dynamic> post;
@@ -1106,6 +1515,9 @@ class _ClayCommunityPostCard extends StatelessWidget {
   final int? currentUserId;
   final VoidCallback onLike;
   final VoidCallback onComment;
+  final VoidCallback onRepost;
+  final VoidCallback onBookmark;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -1119,7 +1531,11 @@ class _ClayCommunityPostCard extends StatelessWidget {
     final imageUrl = normalizeMediaUrl(post['image_url']?.toString());
     final liked = post['liked'] == true;
     final likes = (post['likes'] as num?)?.toInt() ?? 0;
+    final reposted = post['reposted'] == true;
+    final reposts = (post['reposts_count'] as num?)?.toInt() ?? 0;
+    final bookmarked = post['bookmarked'] == true;
     final commentsCount = (post['comments_count'] as num?)?.toInt() ?? 0;
+    final repostedBy = post['reposted_by'] is Map ? Map<String, dynamic>.from(post['reposted_by'] as Map) : null;
 
     final baseTop = isDark
         ? Color.alphaBlend(accentColor.withValues(alpha: 0.14), const Color(0xFF1F242B))
@@ -1179,6 +1595,21 @@ class _ClayCommunityPostCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (repostedBy != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.repeat_rounded, size: 14, color: cn.textMuted),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${repostedBy['name'] ?? repostedBy['username'] ?? 'Someone'} reposted',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cn.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Row(
               children: [
                 Expanded(
@@ -1235,83 +1666,81 @@ class _ClayCommunityPostCard extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 14),
-            // Tactile Claymorphism Like & Comment action pills (matching Feed interactions)
+            const SizedBox(height: 12),
+            // §11 Action row: comment · repost · like · bookmark · more (preserving community-colour glass/clay background)
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                LiquidTap(
-                  onTap: onLike,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: liked
-                          ? cn.dangerSoft
-                          : (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.85)),
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                          size: 17,
-                          color: liked ? cn.danger : cn.textMuted,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$likes',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: liked ? cn.danger : cn.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                LiquidTap(
+                _PostActionIcon(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  count: commentsCount,
+                  color: cn.textMuted,
                   onTap: onComment,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.chat_bubble_outline_rounded, size: 16, color: cn.textMuted),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$commentsCount ${commentsCount == 1 ? 'Comment' : 'Comments'}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: cn.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                ),
+                _PostActionIcon(
+                  icon: Icons.repeat_rounded,
+                  count: reposts,
+                  color: reposted ? const Color(0xFF10B981) : cn.textMuted,
+                  onTap: onRepost,
+                ),
+                _PostActionIcon(
+                  icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  count: likes,
+                  color: liked ? cn.danger : cn.textMuted,
+                  onTap: onLike,
+                ),
+                _PostActionIcon(
+                  icon: bookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  count: 0,
+                  color: bookmarked ? cn.accent : cn.textMuted,
+                  onTap: onBookmark,
+                ),
+                _PostActionIcon(
+                  icon: Icons.more_horiz_rounded,
+                  count: 0,
+                  color: cn.textMuted,
+                  onTap: onMore,
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PostActionIcon extends StatelessWidget {
+  const _PostActionIcon({
+    required this.icon,
+    required this.count,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final int count;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return CnPressable(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 19, color: color),
+            if (count > 0) ...[
+              const SizedBox(width: 4),
+              Text(
+                '$count',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: color),
+              ),
+            ],
           ],
         ),
       ),

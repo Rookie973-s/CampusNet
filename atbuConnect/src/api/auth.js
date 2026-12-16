@@ -30,6 +30,8 @@ export function flattenMe(u) {
     isOgAdmin: !!u.is_og_admin || (u.email || "").trim().toLowerCase() === "rookiepondeck@gmail.com",
     emailVerified: !!u.email_verified,
     hideAds: !!u.hide_ads,
+    marketingEmailsOptOut: !!u.marketing_emails_opt_out,
+    promoPushOptOut: !!u.promo_push_opt_out,
     hasUsablePassword: u.has_usable_password !== false,
     canChangeUsername: u.can_change_username !== false,
     nextUsernameChangeAt: u.next_username_change_at || null,

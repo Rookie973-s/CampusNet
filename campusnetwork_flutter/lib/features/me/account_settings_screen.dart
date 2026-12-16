@@ -503,6 +503,62 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                 ),
                 const SizedBox(height: 14),
 
+                // 5b. Promotional Email & Engagement Push Preferences (§15.2 & §15.3)
+                MorphismCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Campus Updates & Push Preferences',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: cn.textPrimary),
+                      ),
+                      const SizedBox(height: 6),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Promotional & trending pushes', style: TextStyle(fontWeight: FontWeight.w700, color: cn.textPrimary, fontSize: 14)),
+                        subtitle: Text('Max 1/day · respects quiet hours (10 PM–7 AM WAT)', style: TextStyle(color: cn.textMuted, fontSize: 12)),
+                        value: !user.promoPushOptOut,
+                        onChanged: (enabled) async {
+                          try {
+                            final res = await ref.read(apiClientProvider).dio.patch(
+                                  '/auth/me/',
+                                  data: {'promo_push_opt_out': !enabled},
+                                );
+                            ref.read(authProvider.notifier).updateUser(
+                                  CNUser.fromJson(Map<String, dynamic>.from(res.data as Map)),
+                                );
+                            _toast(enabled ? 'Promotional pushes enabled.' : 'Promotional pushes muted.');
+                          } catch (e) {
+                            _toast(parseApiError(e));
+                          }
+                        },
+                      ),
+                      Divider(height: 1, color: cn.divider),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Campus broadcast emails', style: TextStyle(fontWeight: FontWeight.w700, color: cn.textPrimary, fontSize: 14)),
+                        subtitle: Text('Essential security & account emails are never affected.', style: TextStyle(color: cn.textMuted, fontSize: 12)),
+                        value: !user.marketingEmailsOptOut,
+                        onChanged: (enabled) async {
+                          try {
+                            final res = await ref.read(apiClientProvider).dio.patch(
+                                  '/auth/me/',
+                                  data: {'marketing_emails_opt_out': !enabled},
+                                );
+                            ref.read(authProvider.notifier).updateUser(
+                                  CNUser.fromJson(Map<String, dynamic>.from(res.data as Map)),
+                                );
+                            _toast(enabled ? 'Subscribed to campus updates.' : 'Unsubscribed from promotional emails.');
+                          } catch (e) {
+                            _toast(parseApiError(e));
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
                 // 6. Info, Sign Out & Danger Zone
                 MorphismCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),

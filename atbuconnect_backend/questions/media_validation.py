@@ -29,7 +29,10 @@ def max_image_bytes():
 
 
 def max_video_bytes():
-    return int(_limit("POST_MAX_VIDEO_BYTES", 100 * 1024 * 1024))
+    # Database-backed media storage (Render without S3) is safer at 25 MB to avoid
+    # worker OOM / PostgreSQL packet timeouts; S3/object storage supports up to 100 MB.
+    default_cap = 100 * 1024 * 1024 if getattr(settings, "USE_S3_MEDIA", False) else 25 * 1024 * 1024
+    return int(_limit("POST_MAX_VIDEO_BYTES", default_cap))
 
 
 def max_video_seconds():
@@ -61,11 +64,14 @@ def validate_image(f):
     return w, h
 
 
-_CONTAINERS = {b"moov", b"trak", b"mdia", b"udta", b"edts"}
+_CONTAINERS = {b"moov", b"trak", b"mdia", b"udta", b"edts", b"mvex"}
 _BRANDS_OK = {
-    b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"M4A ",
-    b"qt  ", b"dash", b"mmp4", b"f4v ", b"3gp4", b"3gp5", b"3gp6",
+    b"isom", b"iso2", b"iso3", b"iso4", b"iso5", b"iso6", b"iso7", b"iso8",
+    b"mp41", b"mp42", b"mp71", b"avc1", b"hvc1", b"hev1", b"av01",
+    b"M4V ", b"M4A ", b"MSNV", b"qt  ", b"dash", b"mmp4", b"f4v ",
+    b"3gp4", b"3gp5", b"3gp6", b"3gp7", b"3g2a", b"3g2b", b"kddi", b"ndsc", b"ndsh",
 }
+_WEBM_MAGIC = b"\x1a\x45\xdf\xa3"
 
 
 def _read_boxes(f, start, end):
@@ -92,14 +98,30 @@ def _read_boxes(f, start, end):
         pos += size
 
 
-def video_duration_seconds(f, size):
-    """Duration in seconds from moov/mvhd, or None if the file isn't a readable MP4/MOV."""
+def _is_valid_isobmff(f, size):
+    """Check ftyp major brand OR any compatible brand (supports iPhone HEVC/MOV & Android MP4/3GP)."""
     f.seek(0)
     head = f.read(12)
     if len(head) < 12 or head[4:8] != b"ftyp":
-        return None
-    brand = head[8:12]
-    if brand not in _BRANDS_OK:
+        return False
+    ftyp_size = struct.unpack(">I", head[0:4])[0]
+    major = head[8:12]
+    if major in _BRANDS_OK:
+        return True
+    # Check compatible brands starting at offset 16 inside ftyp
+    end = min(max(ftyp_size, 16), size, 256)
+    if end > 16:
+        f.seek(16)
+        compat = f.read(end - 16)
+        for i in range(0, len(compat) - 3, 4):
+            if compat[i:i + 4] in _BRANDS_OK:
+                return True
+    return False
+
+
+def video_duration_seconds(f, size):
+    """Duration in seconds from moov/mvhd (or None if unreadable/fragmented)."""
+    if not _is_valid_isobmff(f, size):
         return None
     for btype, ps, pe in _read_boxes(f, 0, size):
         if btype != b"moov":
@@ -127,18 +149,36 @@ def video_duration_seconds(f, size):
 
 
 def validate_video(f):
-    """Returns duration in seconds. Raises ValidationError."""
+    """Returns duration in seconds (or None for valid fragmented/WebM videos). Raises ValidationError."""
     size = getattr(f, "size", 0) or 0
     if size == 0:
         raise ValidationError("The attached video is empty.")
-    if size > max_video_bytes():
-        raise ValidationError(f"Videos can be at most {max_video_bytes() // (1024 * 1024)} MB.")
+    limit_bytes = max_video_bytes()
+    if size > limit_bytes:
+        mb = max(1, limit_bytes // (1024 * 1024))
+        raise ValidationError(f"Videos can be at most {mb} MB. Please trim or compress your video and try again.")
+
+    f.seek(0)
+    magic = f.read(4)
+    f.seek(0)
+    if magic == _WEBM_MAGIC:
+        return None
+
+    if not _is_valid_isobmff(f, size):
+        f.seek(0)
+        raise ValidationError("The video must be a valid MP4, MOV, M4V, or WebM file.")
+
     duration = video_duration_seconds(f, size)
     f.seek(0)
     if duration is None:
-        raise ValidationError("The video must be a valid MP4 or MOV file.")
-    if duration <= 0:
-        raise ValidationError("The video appears to be empty.")
+        # Fragmented MP4 or moov-at-end recording without readable mvhd duration;
+        # ftyp brand & size cap already validated.
+        return None
+    if duration == 0:
+        # Android MediaRecorder / WhatsApp / fragmented clips sometimes write mvhd.duration=0
+        return None
+    if duration < 0:
+        raise ValidationError("The video appears to be corrupted.")
     if duration > max_video_seconds():
         mins = max_video_seconds() // 60
         raise ValidationError(f"Videos can be at most {mins} minutes long.")

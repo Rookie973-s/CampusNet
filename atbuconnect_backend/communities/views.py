@@ -12,8 +12,8 @@ from notifications.models import Notification
 from notifications.services import notify
 
 from .models import (
-    Community, CommunityMembership, CommunityPost, CommunityPostComment,
-    CommunityPostLike, CommunityPostReport,
+    Community, CommunityMembership, CommunityPost, CommunityPostBookmark,
+    CommunityPostComment, CommunityPostLike, CommunityPostReport, CommunityPostRepost,
 )
 from .serializers import (
     CommunityMemberSerializer, CommunityPostCommentSerializer,
@@ -227,8 +227,50 @@ class CommunityViewSet(viewsets.ModelViewSet):
     def posts(self, request, slug=None):
         comm = self.get_object()
         if request.method == "GET":
-            qs = comm.posts.select_related("author", "author__department")
+            tab = (request.query_params.get("tab") or "posts").strip().lower()
             sort = request.query_params.get("sort", "recent")
+            qs = comm.posts.select_related("community", "author", "author__department")
+
+            if tab == "likes":
+                if request.user.is_authenticated:
+                    qs = qs.filter(likes_set__user=request.user).order_by("-likes_set__created_at")
+                else:
+                    qs = qs.annotate(n_likes=Count("likes_set")).filter(n_likes__gt=0).order_by("-n_likes", "-created_at")
+                page = self.paginate_queryset(qs)
+                if page is not None:
+                    ser = CommunityPostSerializer(page, many=True, context={"request": request})
+                    return self.get_paginated_response(ser.data)
+                return Response(CommunityPostSerializer(qs, many=True, context={"request": request}).data)
+
+            if tab == "activity":
+                posts_list = list(qs.order_by("-created_at")[:60])
+                reposts_qs = (
+                    CommunityPostRepost.objects.filter(post__community=comm)
+                    .select_related("user", "post", "post__community", "post__author", "post__author__department")
+                    .order_by("-created_at")[:40]
+                )
+                timeline = [(p.created_at, p, None) for p in posts_list]
+                for rp in reposts_qs:
+                    timeline.append((rp.created_at, rp.post, rp.user))
+                timeline.sort(key=lambda t: t[0], reverse=True)
+                out = []
+                for ts, p_obj, reposter in timeline[:60]:
+                    # Attach ephemeral reposter marker on a shallow reference for serializer
+                    if reposter is not None:
+                        p_obj._reposted_by_user = reposter
+                    else:
+                        if hasattr(p_obj, "_reposted_by_user"):
+                            delattr(p_obj, "_reposted_by_user")
+                    row = CommunityPostSerializer(p_obj, context={"request": request}).data
+                    if reposter is not None:
+                        row["activity_key"] = f"rp-{reposter.pk}-{p_obj.pk}"
+                        row["activity_at"] = ts.isoformat()
+                    else:
+                        row["activity_key"] = f"p-{p_obj.pk}"
+                        row["activity_at"] = ts.isoformat()
+                    out.append(row)
+                return Response({"results": out, "count": len(out)})
+
             if sort == "popular":
                 qs = qs.annotate(n_likes=Count("likes_set")).order_by("-n_likes", "-created_at")
             elif sort == "important":
@@ -330,6 +372,51 @@ class CommunityPostViewSet(viewsets.GenericViewSet):
                 link=f"/communities/{post.community.slug}",
             )
         return Response({"likes": post.likes_set.count(), "liked": created})
+
+    @action(detail=True, methods=["post", "delete"])
+    def repost(self, request, pk=None):
+        """§11 Repost or undo repost on a public community post."""
+        if not request.user.is_authenticated:
+            return Response({"detail": "Sign in to repost."}, status=401)
+        post = self.get_object()
+        # Visibility safeguard: never leak private community posts into the public feed
+        if post.community.visibility == Community.Visibility.PRIVATE:
+            return Response(
+                {"detail": "Posts from private communities cannot be reposted."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if request.method == "DELETE":
+            CommunityPostRepost.objects.filter(post=post, user=request.user).delete()
+            return Response({"reposts": post.reposts_set.count(), "reposted": False})
+
+        repost_obj, created = CommunityPostRepost.objects.get_or_create(post=post, user=request.user)
+        if not created:
+            repost_obj.delete()
+            return Response({"reposts": post.reposts_set.count(), "reposted": False})
+
+        if post.author_id != request.user.pk:
+            notify(
+                post.author,
+                notif_type=Notification.Type.COMMUNITY,
+                text=f"{request.user.display_name} reposted your post from {post.community.name}.",
+                actor=request.user,
+                link=f"/communities/{post.community.slug}",
+            )
+        return Response({"reposts": post.reposts_set.count(), "reposted": True}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def bookmark(self, request, pk=None):
+        """§11 Toggle bookmark on a community post."""
+        if not request.user.is_authenticated:
+            return Response({"detail": "Sign in to bookmark posts."}, status=401)
+        post = self.get_object()
+        if post.community.visibility == Community.Visibility.PRIVATE:
+            if not (_is_platform_admin(request.user) or _get_membership(post.community, request.user)):
+                return Response({"detail": "You do not have access to this community."}, status=403)
+        bm, created = CommunityPostBookmark.objects.get_or_create(post=post, user=request.user)
+        if not created:
+            bm.delete()
+        return Response({"bookmarks": post.bookmarks_set.count(), "bookmarked": created})
 
     @action(detail=True, methods=["get", "post"])
     def comments(self, request, pk=None):

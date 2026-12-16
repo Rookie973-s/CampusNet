@@ -33,6 +33,7 @@ class CommunitySerializer(serializers.ModelSerializer):
     can_publish = serializers.SerializerMethodField()
     can_manage = serializers.SerializerMethodField()
     last_activity = serializers.SerializerMethodField()
+    member_avatars = serializers.SerializerMethodField()
 
     class Meta:
         model = Community
@@ -41,7 +42,7 @@ class CommunitySerializer(serializers.ModelSerializer):
             "visibility", "rules", "is_official", "avatar", "cover_image",
             "avatar_url", "cover_url", "creator_info", "followers_count",
             "posts_count", "is_following", "my_role", "notif_level",
-            "can_publish", "can_manage", "last_activity", "created_at",
+            "can_publish", "can_manage", "last_activity", "member_avatars", "created_at",
         ]
         read_only_fields = ["id", "is_official", "created_at"]
         extra_kwargs = {
@@ -113,6 +114,10 @@ class CommunitySerializer(serializers.ModelSerializer):
             return None
         return f"{timesince(latest).split(',')[0]} ago"
 
+    def get_member_avatars(self, obj):
+        members = obj.memberships.select_related("user").order_by("role", "-joined_at")[:4]
+        return UserPublicSerializer([m.user for m in members], many=True, context=self.context).data
+
     def validate_name(self, v):
         v = (v or "").strip()
         if len(v) < 3:
@@ -170,15 +175,25 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     time = serializers.SerializerMethodField()
     likes = serializers.SerializerMethodField()
     liked = serializers.SerializerMethodField()
+    reposts_count = serializers.SerializerMethodField()
+    reposted = serializers.SerializerMethodField()
+    bookmarks_count = serializers.SerializerMethodField()
+    bookmarked = serializers.SerializerMethodField()
     comments_count = serializers.SerializerMethodField()
     can_manage = serializers.SerializerMethodField()
+    community_name = serializers.CharField(source="community.name", read_only=True)
+    community_slug = serializers.CharField(source="community.slug", read_only=True)
+    community_accent_color = serializers.CharField(source="community.accent_color", read_only=True)
+    reposted_by = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityPost
         fields = [
-            "id", "community", "user", "title", "body", "body_html", "is_important",
-            "image", "image_url", "time", "likes", "liked", "comments_count",
-            "can_manage", "created_at", "edited_at",
+            "id", "community", "community_name", "community_slug", "community_accent_color",
+            "user", "title", "body", "body_html", "is_important",
+            "image", "image_url", "time", "likes", "liked",
+            "reposts_count", "reposted", "bookmarks_count", "bookmarked",
+            "comments_count", "can_manage", "reposted_by", "created_at", "edited_at",
         ]
         read_only_fields = ["id", "community", "user", "time", "created_at", "edited_at"]
         extra_kwargs = {"image": {"write_only": True, "required": False}}
@@ -196,6 +211,28 @@ class CommunityPostSerializer(serializers.ModelSerializer):
         req = self.context.get("request")
         u = getattr(req, "user", None)
         return bool(u and u.is_authenticated and obj.likes_set.filter(user=u).exists())
+
+    def get_reposts_count(self, obj):
+        return obj.reposts_set.count()
+
+    def get_reposted(self, obj):
+        req = self.context.get("request")
+        u = getattr(req, "user", None)
+        return bool(u and u.is_authenticated and obj.reposts_set.filter(user=u).exists())
+
+    def get_bookmarks_count(self, obj):
+        return obj.bookmarks_set.count()
+
+    def get_bookmarked(self, obj):
+        req = self.context.get("request")
+        u = getattr(req, "user", None)
+        return bool(u and u.is_authenticated and obj.bookmarks_set.filter(user=u).exists())
+
+    def get_reposted_by(self, obj):
+        reposter = getattr(obj, "_reposted_by_user", None)
+        if not reposter:
+            return None
+        return UserPublicSerializer(reposter, context=self.context).data
 
     def get_comments_count(self, obj):
         return obj.comments.count()

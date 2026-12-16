@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import T from '../../tokens';
@@ -43,6 +43,49 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
   const { uni } = useUniversity();
   const apkUrl = useLiveApkUrl();
   const [topics, setTopics] = useState([]);
+  const scrollBodyRef = useRef(null);
+
+  // §14.1 Bulletproof body scroll lock (iOS Safari, Android Chrome & Desktop — zero scroll bleed, zero layout shift)
+  useEffect(() => {
+    if (!open) return;
+    const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    const sbw = window.innerWidth - document.documentElement.clientWidth;
+    const prevBody = {
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+      overflow: document.body.style.overflow,
+      paddingRight: document.body.style.paddingRight,
+    };
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+
+    document.documentElement.style.overscrollBehavior = "none";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
+    document.body.style.overflow = "hidden";
+    if (sbw > 0) document.body.style.paddingRight = `${sbw}px`;
+
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      document.body.style.position = prevBody.position;
+      document.body.style.top = prevBody.top;
+      document.body.style.left = prevBody.left;
+      document.body.style.right = prevBody.right;
+      document.body.style.width = prevBody.width;
+      document.body.style.overflow = prevBody.overflow;
+      document.body.style.paddingRight = prevBody.paddingRight;
+      window.scrollTo(0, scrollY);
+    };
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,13 +112,24 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
 
   const subtitle = [user?.username ? `@${user.username}` : null, user?.dept, user?.level].filter(Boolean).join(" · ");
 
+  const handleOverlayTouchMove = (e) => {
+    const bodyEl = scrollBodyRef.current;
+    if (!bodyEl || !bodyEl.contains(e.target)) {
+      e.preventDefault();
+    }
+  };
+
   const drawer = (
-    <div className="mob-drawer-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className="mob-drawer-overlay"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onTouchMove={handleOverlayTouchMove}
+    >
       <div className="mob-drawer" role="dialog" aria-modal="true" aria-label="Menu">
         {/* Drawer header */}
         <div style={{
           background: uni.gradient || `linear-gradient(135deg,${T.navyD},${T.navyL})`,
-          padding: "20px 20px 18px",
+          padding: "max(20px, env(safe-area-inset-top)) 20px 18px",
           display: "flex", alignItems: "center", justifyContent: "space-between",
           borderBottom: "1px solid rgba(255,255,255,.07)", flexShrink: 0,
         }}>
@@ -87,8 +141,8 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close menu"
-            style={{ width: 34, height: 34, borderRadius: "50%", background: "rgba(255,255,255,.12)", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Ic n="x" s={15} />
+            style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(255,255,255,.12)", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Ic n="x" s={16} />
           </button>
         </div>
 
@@ -115,7 +169,17 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
         )}
 
         {/* Remaining menu content: SUG Access + Trending Now topic discovery */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "8px 0" }}>
+        <div
+          ref={scrollBodyRef}
+          style={{
+            flex: 1,
+            overflowY: "auto",
+            overscrollBehavior: "contain",
+            WebkitOverflowScrolling: "touch",
+            touchAction: "pan-y",
+            padding: "8px 0",
+          }}
+        >
           <button
             type="button"
             className="mob-drawer-item"
@@ -172,15 +236,15 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
         </div>
 
         {/* Bottom actions: Theme toggle switch + Sign Out */}
-        <div style={{ borderTop: "1px solid var(--brd)", padding: "12px 14px", display: "flex", gap: 8, flexShrink: 0, background: "var(--surfA)" }}>
+        <div style={{ borderTop: "1px solid var(--brd)", padding: "12px 14px max(12px, env(safe-area-inset-bottom))", display: "flex", gap: 8, flexShrink: 0, background: "var(--surfA)" }}>
           <button type="button" onClick={toggleTheme}
-            style={{ flex: 1, height: 42, borderRadius: 12, border: "1.5px solid var(--brdS)", background: "var(--surf)", color: "var(--txt)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, fontFamily: "inherit" }}>
+            style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1.5px solid var(--brdS)", background: "var(--surf)", color: "var(--txt)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, fontFamily: "inherit" }}>
             {theme === "dark" ? <Ic n="sun" s={15} /> : <Ic n="moon" s={15} />}
             {theme === "dark" ? "Light" : "Dark"} Mode
           </button>
           {user && (
             <button type="button" onClick={() => { onLogout(); onClose(); }}
-              style={{ height: 42, padding: "0 16px", borderRadius: 12, border: "1.5px solid #FCA5A5", background: "transparent", color: "#EF4444", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 7, fontFamily: "inherit", flexShrink: 0 }}>
+              style={{ minHeight: 44, padding: "0 16px", borderRadius: 12, border: "1.5px solid #FCA5A5", background: "transparent", color: "#EF4444", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 7, fontFamily: "inherit", flexShrink: 0 }}>
               <Ic n="logout" s={15} c="#EF4444" />Sign Out
             </button>
           )}

@@ -6,6 +6,7 @@ import FolderCard from '../components/library/FolderCard';
 import PdfViewer from '../components/library/PdfViewer';
 import UploadPanel from '../components/library/UploadPanel';
 import AdCard from '../components/ads/AdCard';
+import { LibraryLanding, useSectionLanding } from '../components/landings/SectionLandings';
 import { serveAds } from '../api/ads';
 import {
   getCatalog, getMyPermissions, getFolders, listDocuments, getCourses, deleteDocument,
@@ -47,6 +48,7 @@ function LibraryPage({ user, onLogin, toast }) {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [libAds, setLibAds] = useState([]);
   const reqId = useRef(0);
+  const { showLanding, dismiss: dismissLanding, revisit: revisitLanding } = useSectionLanding("library", user?.id);
 
   useEffect(() => {
     serveAds("library").then((a) => setLibAds(Array.isArray(a) ? a : [])).catch(() => {});
@@ -63,7 +65,11 @@ function LibraryPage({ user, onLogin, toast }) {
   }, [params, setParams]);
 
   useEffect(() => {
-    if (!user) { setCatalogState("ok"); return; }
+    if (showLanding) {
+    return <LibraryLanding onContinue={dismissLanding} />;
+  }
+
+  if (!user) { setCatalogState("ok"); return; }
     setCatalogState("loading");
     getCatalog().then((c) => { setCatalog({ levels: c.levels || [], faculties: c.faculties || [] }); setCatalogState("ok"); })
       .catch(() => setCatalogState("error"));
@@ -139,6 +145,10 @@ function LibraryPage({ user, onLogin, toast }) {
 
   const Label = ({ htmlFor, children }) => <label htmlFor={htmlFor} className="lf-label">{children}</label>;
 
+  if (showLanding) {
+    return <LibraryLanding onContinue={dismissLanding} />;
+  }
+
   if (!user) {
     return (
       <div className="media-wrap lib-page" style={{ paddingTop: 28 }}>
@@ -163,9 +173,20 @@ function LibraryPage({ user, onLogin, toast }) {
           <h1>{t("library.title")}</h1>
           <p>{t("library.sub")}</p>
         </div>
-        {(perm.can_upload || user?.isOgAdmin) && (
-          <button type="button" className="btn btn-navy" onClick={() => setUploadOpen(true)}><Ic n="upload" s={15} />{t("library.upload")}</button>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            className="land-info-btn cn-press"
+            aria-label="About Campus Library"
+            title="Replay Library intro"
+            onClick={revisitLanding}
+          >
+            <Ic n="info" s={17} />
+          </button>
+          {(perm.can_upload || user?.isOgAdmin) && (
+            <button type="button" className="btn btn-navy" onClick={() => setUploadOpen(true)}><Ic n="upload" s={15} />{t("library.upload")}</button>
+          )}
+        </div>
       </div>
 
       {/* Class Representative PDF Upload Notice */}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Ic from '../components/Ic';
+import ActionButton from '../components/ui/ActionButton';
 import RichComposer, { markupToHtml, stripMarkup } from '../components/ui/RichComposer';
 import useDialog from '../hooks/useDialog';
 import { listDepartments } from '../api/departments';
@@ -9,10 +10,10 @@ import { useI18n } from '../i18n';
 
 const MAX_IMAGES = 6;
 const MAX_IMAGE_MB = 10;
-const MAX_VIDEO_MB = 100;
+const MAX_VIDEO_MB = 25;
 const MAX_VIDEO_SECONDS = 5 * 60;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const VIDEO_RE = /\.(mp4|m4v|mov)$/i;
+const VIDEO_RE = /\.(mp4|m4v|mov|webm|3gp)$/i;
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
@@ -88,8 +89,16 @@ function QuickAskModal({ onClose, user, onLogin, toast, onPosted, editingQuestio
       return;
     }
     if (images.length) { setErr("media", t("composer.err.mix")); return; }
-    if (!(f.type.startsWith("video/") || VIDEO_RE.test(f.name)) || !VIDEO_RE.test(f.name)) { setErr("media", t("composer.err.videoType")); return; }
-    if (f.size > MAX_VIDEO_MB * 1024 * 1024) { setErr("media", t("composer.err.videoSize", { mb: MAX_VIDEO_MB })); return; }
+    const isVideoMime = Boolean(f.type && f.type.toLowerCase().startsWith("video/"));
+    if (!isVideoMime && !VIDEO_RE.test(f.name || "")) {
+      setErr("media", "Please choose an MP4, MOV, M4V, or WebM video file.");
+      return;
+    }
+    if (f.size > MAX_VIDEO_MB * 1024 * 1024) {
+      const actualMb = (f.size / (1024 * 1024)).toFixed(1);
+      setErr("media", `Video is ${actualMb} MB. Maximum allowed is ${MAX_VIDEO_MB} MB — please trim or compress it first.`);
+      return;
+    }
     const url = URL.createObjectURL(f);
     const duration = await readDuration(url);
     if (duration !== null && duration > MAX_VIDEO_SECONDS) {
@@ -259,7 +268,7 @@ function QuickAskModal({ onClose, user, onLogin, toast, onPosted, editingQuestio
                 <small>{canMultiMedia ? `≤ ${MAX_VIDEO_SECONDS / 60} min` : "Verified only"}</small>
               </button>
               <input ref={imgInput} type="file" accept={IMAGE_TYPES.join(",")} multiple={canMultiMedia} hidden onChange={(e) => { addImages([...e.target.files]); e.target.value = ""; }} />
-              <input ref={vidInput} type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" hidden onChange={(e) => { addVideo(e.target.files?.[0]); e.target.value = ""; }} />
+              <input ref={vidInput} type="file" accept="video/mp4,video/quicktime,video/webm,video/3gpp,video/*,.mp4,.m4v,.mov,.webm,.3gp" hidden onChange={(e) => { addVideo(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
           )}
           {errs.media && <p className="field-err" role="alert">{errs.media}</p>}
@@ -289,9 +298,16 @@ function QuickAskModal({ onClose, user, onLogin, toast, onPosted, editingQuestio
             {busy
               ? <button type="button" className="btn btn-out" onClick={() => abort.current?.abort()}>{t("composer.cancelUpload")}</button>
               : <button type="button" className="btn btn-out" onClick={requestClose}>{t("common.cancel")}</button>}
-            <button type="submit" className="btn btn-navy" disabled={busy} aria-busy={busy}>
-              {busy ? <><span className="auth-spinner" aria-hidden="true" />{t("composer.posting")}</> : <><Ic n="send" s={15} />{isEdit ? "Save Changes" : t("composer.post")}</>}
-            </button>
+            <ActionButton
+              type="submit"
+              variant="primary"
+              loading={busy}
+              loadingLabel={t("composer.posting")}
+              successLabel="Posted!"
+              disabled={busy}
+            >
+              <Ic n="send" s={15} />{isEdit ? "Save Changes" : t("composer.post")}
+            </ActionButton>
           </div>
         </form>
       </div>

@@ -23,7 +23,7 @@ function ChatModal({onClose, user, onLogin}) {
 
   return (
     <div className="overlay" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
-      <div className="modal" style={{maxWidth:480,display:"flex",flexDirection:"column",height:"min(85vh, 600px)",maxHeight:"min(85vh, 600px)"}}>
+      <div className="modal" style={{maxWidth:480,display:"flex",flexDirection:"column",height:"min(85dvh, 600px)",maxHeight:"min(85dvh, 600px)"}}>
         <div style={{background:`linear-gradient(135deg,${T.navy},${T.navyL})`,padding:"18px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
             <div style={{width:36,height:36,borderRadius:"50%",background:"rgba(59,130,246,.2)",display:"flex",alignItems:"center",justifyContent:"center"}}>

@@ -10,11 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
+import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/university/university_provider.dart';
 import '../../core/widgets/morphism_widgets.dart';
+import '../../core/widgets/section_landings.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/landing_screen.dart';
@@ -49,6 +51,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   String _level = '';
   Map<String, dynamic>? _activeCourse;
   bool _loading = true;
+  bool _showLanding = false;
   String? _error;
 
   final Map<int, double> _downloadProgress = {};
@@ -56,7 +59,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    _checkLanding();
     _init();
+  }
+
+  Future<void> _checkLanding() async {
+    final uid = ref.read(authProvider).user?.id;
+    final show = await shouldShowSectionLanding('library', uid);
+    if (mounted && show) setState(() => _showLanding = true);
+  }
+
+  void _dismissLanding() {
+    final uid = ref.read(authProvider).user?.id;
+    markSectionLandingSeen('library', uid);
+    setState(() => _showLanding = false);
   }
 
   Future<void> _init() async {
@@ -309,6 +325,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       }
     });
 
+    if (_showLanding) {
+      return LibraryLandingView(onContinue: _dismissLanding);
+    }
+
     if (user == null) {
       return Center(
         child: Padding(
@@ -363,6 +383,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       style: TextStyle(color: cn.textMuted, fontSize: 12.5),
                     ),
                   ],
+                ),
+              ),
+              CnPressable(
+                onTap: () => setState(() => _showLanding = true),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    color: cn.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: cn.borderSubtle),
+                  ),
+                  child: Icon(Icons.info_outline_rounded, size: 18, color: cn.textMuted),
                 ),
               ),
               if (_canUpload)

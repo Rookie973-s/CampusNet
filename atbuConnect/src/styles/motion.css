@@ -1,0 +1,317 @@
+/* ============================================================================
+ * CampusNetwork (CNET) — Centralised Motion Layer (§3 & §13)
+ * GPU-composited transform & opacity only (grid-template-rows for expand/collapse).
+ * ============================================================================ */
+
+:root {
+  --m-press-scale: 0.95;
+  --m-press-down: 80ms;
+  --m-press-up: 200ms;
+  --m-page: 250ms;
+  --m-page-slide: 14px;
+  --m-modal-in: 250ms;
+  --m-modal-out: 180ms;
+  --m-shake: 300ms;
+  --m-shake-px: 6px;
+  --m-reveal: 350ms;
+  --m-reveal-slide: 18px;
+  --m-stagger: 55ms;
+  --m-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ── Press feedback on buttons, tappable rows, and interactive cards ── */
+.cn-press,
+button.btn,
+a.btn {
+  transition:
+    transform var(--m-press-up) var(--m-ease-out),
+    opacity var(--m-press-up) var(--m-ease-out),
+    box-shadow var(--m-press-up) var(--m-ease-out);
+  will-change: transform;
+}
+
+.cn-press:active:not(:disabled),
+button.btn:active:not(:disabled),
+a.btn:active {
+  transform: scale(var(--m-press-scale));
+  transition-duration: var(--m-press-down);
+}
+
+/* ── Route / Page entrance ── */
+@keyframes cnPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--m-page-slide), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cn-page-enter {
+  animation: cnPageEnter var(--m-page) var(--m-ease-out) both;
+}
+
+/* ── Modal / Sheet entrance & exit ── */
+@keyframes cnModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cnModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cnModalOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95) translate3d(0, 6px, 0);
+  }
+}
+
+.cn-modal-backdrop {
+  animation: cnModalBackdropIn var(--m-modal-in) var(--m-ease-out) both;
+}
+
+.cn-modal-surface {
+  animation: cnModalIn var(--m-modal-in) var(--m-ease-out) both;
+}
+
+.cn-modal-surface.is-closing {
+  animation: cnModalOut var(--m-modal-out) var(--m-ease-in-out) both;
+}
+
+/* ── Validation shake (±6px, 300ms) ── */
+@keyframes cnShakeX {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(calc(var(--m-shake-px) * -1), 0, 0); }
+  40% { transform: translate3d(var(--m-shake-px), 0, 0); }
+  60% { transform: translate3d(calc(var(--m-shake-px) * -0.65), 0, 0); }
+  80% { transform: translate3d(calc(var(--m-shake-px) * 0.65), 0, 0); }
+}
+
+.cn-shake {
+  animation: cnShakeX var(--m-shake) var(--m-ease-in-out) both;
+}
+
+/* ── Smooth expand/collapse (grid-template-rows: 0fr -> 1fr) ── */
+.cn-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms var(--m-ease-out),
+    opacity 180ms var(--m-ease-out);
+}
+
+.cn-expand > .cn-expand-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.cn-expand.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+/* ── Scroll reveal (once on viewport entry) ── */
+.cn-reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--m-reveal-slide), 0);
+  transition:
+    opacity var(--m-reveal) var(--m-ease-out),
+    transform var(--m-reveal) var(--m-ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.cn-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* ── Input focus ring animation ── */
+.cn-input-focus {
+  transition:
+    box-shadow 180ms var(--m-ease-out),
+    border-color 180ms var(--m-ease-out),
+    transform 160ms var(--m-ease-out);
+}
+
+.cn-input-focus:focus,
+.cn-input-focus:focus-within {
+  box-shadow: 0 0 0 3px var(--uni-accent-soft, rgba(59, 130, 246, 0.22));
+}
+
+/* ── Fluid ActionButton (§13 — BEHAVIOR video: liquid sweep + success morph) ── */
+@keyframes cnLiquidSweep {
+  0% { transform: translate3d(-120%, 0, 0) skewX(-18deg); opacity: 0.25; }
+  50% { opacity: 0.72; }
+  100% { transform: translate3d(220%, 0, 0) skewX(-18deg); opacity: 0.25; }
+}
+
+@keyframes cnLiquidPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  50% { opacity: 0.9; transform: scale(1.04); }
+}
+
+@keyframes cnCheckPop {
+  0% { opacity: 0; transform: scale(0.55); filter: blur(4px); }
+  70% { opacity: 1; transform: scale(1.08); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+
+.cn-action-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--m-press-up) var(--m-ease-out),
+    opacity 180ms var(--m-ease-out),
+    background 220ms var(--m-ease-out),
+    box-shadow 220ms var(--m-ease-out);
+}
+
+.cn-action-btn:active:not(:disabled) {
+  transform: scale(var(--m-press-scale));
+  transition-duration: var(--m-press-down);
+}
+
+.cn-action-btn:disabled {
+  cursor: not-allowed;
+}
+
+.cn-action-btn--primary {
+  background: var(--uni-gradient, linear-gradient(135deg, #03264A, #2563EB));
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(3, 38, 74, 0.24);
+}
+
+.cn-action-btn--dark {
+  background: #0B1220;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.cn-action-btn--secondary {
+  background: var(--surf, #ffffff);
+  color: var(--txt, #0F172A);
+  border: 1px solid var(--brdS, rgba(15, 23, 42, 0.14));
+}
+
+.cn-action-btn--danger {
+  background: linear-gradient(135deg, #DC2626, #EF4444);
+  color: #ffffff;
+}
+
+.cn-action-btn.is-loading {
+  opacity: 0.94;
+  transform: scale(0.985);
+}
+
+.cn-action-btn.is-success {
+  background: linear-gradient(135deg, #059669, #10B981) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.34);
+}
+
+.cn-action-btn__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  width: 55%;
+  animation: cnLiquidSweep 1.25s var(--m-ease-in-out) infinite;
+}
+
+.cn-action-btn__orb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25));
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+  animation: cnLiquidPulse 900ms var(--m-ease-in-out) infinite;
+  flex-shrink: 0;
+}
+
+.cn-action-btn__label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cn-action-btn__check {
+  animation: cnCheckPop 260ms var(--m-ease-out) both;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ── Reduced Motion accessibility (§3) ── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-press-scale: 1;
+    --m-press-down: 60ms;
+    --m-press-up: 120ms;
+    --m-page: 120ms;
+    --m-page-slide: 0px;
+    --m-modal-in: 120ms;
+    --m-modal-out: 100ms;
+    --m-shake: 120ms;
+    --m-shake-px: 0px;
+    --m-reveal: 120ms;
+    --m-reveal-slide: 0px;
+  }
+
+  .cn-page-enter,
+  .cn-modal-surface,
+  .cn-modal-surface.is-closing,
+  .cn-shake,
+  .cn-reveal,
+  .cn-action-btn__sheen,
+  .cn-action-btn__orb,
+  .cn-action-btn__check {
+    animation-duration: 120ms !important;
+    transition-duration: 120ms !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .cn-action-btn__sheen {
+    animation: none !important;
+    opacity: 0.16;
+    width: 100%;
+  }
+}

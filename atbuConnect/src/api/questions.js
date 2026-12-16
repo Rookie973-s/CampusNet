@@ -78,6 +78,9 @@ export function flattenQuestion(q) {
     communityName: q.community_name || "",
     communityAccentColor: q.community_accent_color || "#2563EB",
     communityAvatarUrl: q.community_avatar_url || null,
+    repostsCount: q.reposts_count || 0,
+    reposted: !!q.reposted,
+    repostedBy: q.reposted_by || null,
   };
 }
 

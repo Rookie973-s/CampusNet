@@ -22,24 +22,29 @@ import '../../features/sug/apply_sug_screen.dart';
 import '../../features/sug/chats_screen.dart';
 import '../../features/sug/sug_screen.dart';
 import '../models/models.dart';
+import '../motion/motion.dart';
 import 'app_shell.dart';
 
 CustomTransitionPage<T> _smoothPage<T>(GoRouterState state, Widget child) {
   return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 300),
-    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionDuration: CnMotion.page,
+    reverseTransitionDuration: CnMotion.modalOut,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      if (CnMotion.isReduced(context)) {
+        return FadeTransition(opacity: animation, child: child);
+      }
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: CnMotion.easeOut,
+        reverseCurve: CnMotion.easeInOut,
+      );
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0.08, 0.0), end: Offset.zero).animate(curved),
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.97, end: 1.0).animate(curved),
-            child: child,
-          ),
+          position: Tween<Offset>(begin: const Offset(0.04, 0.0), end: Offset.zero).animate(curved),
+          child: child,
         ),
       );
     },

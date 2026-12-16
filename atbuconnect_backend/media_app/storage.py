@@ -56,9 +56,15 @@ class DatabaseMediaStorage(Storage):
                 content.seek(0)
             except Exception:
                 pass
-        raw = content.read()
-        if isinstance(raw, str):
-            raw = raw.encode("utf-8")
+        if hasattr(content, "chunks"):
+            buf = bytearray()
+            for chunk in content.chunks(chunk_size=1024 * 1024):
+                buf.extend(chunk if isinstance(chunk, (bytes, bytearray)) else str(chunk).encode("utf-8"))
+            raw = bytes(buf)
+        else:
+            raw = content.read()
+            if isinstance(raw, str):
+                raw = raw.encode("utf-8")
         ctype = getattr(content, "content_type", None) or mimetypes.guess_type(clean)[0] or "application/octet-stream"
         StoredMediaFile = self._model()
         StoredMediaFile.objects.update_or_create(

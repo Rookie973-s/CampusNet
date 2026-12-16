@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/widgets/action_button.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../auth/auth_provider.dart';
 import 'feed_screen.dart';
@@ -66,10 +68,16 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
   String _deptId = '';
   final List<XFile> _images = [];
   XFile? _video;
+  double? _videoSizeMb;
   bool _busy = false;
+  double _uploadProgress = 0;
+  CancelToken? _cancelToken;
+
+  static const int _maxVideoMb = 25;
 
   @override
   void dispose() {
+    _cancelToken?.cancel();
     _title.dispose();
     _body.dispose();
     _tags.dispose();
@@ -112,13 +120,48 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
       );
       return;
     }
-    final f = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    final f = await ImagePicker().pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: const Duration(minutes: 5),
+    );
     if (f != null) {
+      final bytes = await File(f.path).length();
+      final mb = bytes / (1024 * 1024);
+      if (bytes == 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Selected video file is empty.')),
+          );
+        }
+        return;
+      }
+      if (mb > _maxVideoMb) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Video is ${mb.toStringAsFixed(1)} MB. Maximum allowed is $_maxVideoMb MB — trim or compress it first.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       setState(() {
         _images.clear();
         _video = f;
+        _videoSizeMb = mb;
       });
     }
+  }
+
+  DioMediaType _videoMediaType(String filename) {
+    final lower = filename.toLowerCase();
+    if (lower.endsWith('.mov')) return DioMediaType('video', 'quicktime');
+    if (lower.endsWith('.webm')) return DioMediaType('video', 'webm');
+    if (lower.endsWith('.3gp')) return DioMediaType('video', '3gpp');
+    if (lower.endsWith('.m4v')) return DioMediaType('video', 'x-m4v');
+    return DioMediaType('video', 'mp4');
   }
 
   Future<void> _submit(List<DepartmentItem> depts, int wordLimit) async {
@@ -133,7 +176,11 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
       return;
     }
 
-    setState(() => _busy = true);
+    _cancelToken = CancelToken();
+    setState(() {
+      _busy = true;
+      _uploadProgress = 0;
+    });
     try {
       final api = ref.read(apiClientProvider);
       final form = FormData();
@@ -147,10 +194,31 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
         form.files.add(MapEntry('images', await MultipartFile.fromFile(img.path, filename: img.name)));
       }
       if (_video != null) {
-        form.files.add(MapEntry('video', await MultipartFile.fromFile(_video!.path, filename: _video!.name)));
+        final fname = _video!.name.isNotEmpty ? _video!.name : 'campus_video.mp4';
+        form.files.add(MapEntry(
+          'video',
+          await MultipartFile.fromFile(
+            _video!.path,
+            filename: fname,
+            contentType: _videoMediaType(fname),
+          ),
+        ));
       }
 
-      final res = await api.dio.post('/questions/', data: form);
+      final res = await api.dio.post(
+        '/questions/',
+        data: form,
+        cancelToken: _cancelToken,
+        options: Options(
+          sendTimeout: const Duration(minutes: 3),
+          receiveTimeout: const Duration(minutes: 2),
+        ),
+        onSendProgress: (sent, total) {
+          if (total > 0 && mounted) {
+            setState(() => _uploadProgress = (sent / total).clamp(0.0, 1.0));
+          }
+        },
+      );
       final created = QuestionItem.fromJson(Map<String, dynamic>.from(res.data as Map));
       ref.read(feedProvider.notifier).prependQuestion(created);
       if (mounted) {
@@ -162,6 +230,7 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
       }
     } finally {
+      _cancelToken = null;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -301,7 +370,9 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
                         decoration: ClayDecorations.pill(context),
                         alignment: Alignment.center,
                         child: Text(
-                          _video != null ? 'Video Ready ✓' : (isVerified ? 'Add video' : 'Video (Verified)'),
+                          _video != null
+                              ? 'Video (${(_videoSizeMb ?? 0).toStringAsFixed(1)} MB) ✓'
+                              : (isVerified ? 'Add video (≤25 MB)' : 'Video (Verified)'),
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cn.textPrimary),
                         ),
                       ),
@@ -309,6 +380,25 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
                   ),
                 ],
               ),
+              if (_busy && (_video != null || _images.isNotEmpty)) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: _uploadProgress > 0 ? _uploadProgress : null,
+                    minHeight: 7,
+                    backgroundColor: cn.divider,
+                    valueColor: AlwaysStoppedAnimation<Color>(cn.accent),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _uploadProgress >= 1.0
+                      ? 'Processing media on server…'
+                      : 'Uploading… ${(_uploadProgress * 100).round()}%',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cn.textMuted),
+                ),
+              ],
               const SizedBox(height: 12),
               FacultyDropdown(
                 options: [
@@ -326,21 +416,35 @@ class _AskNetworkSheetState extends ConsumerState<_AskNetworkSheet> {
                 children: [
                   Expanded(
                     child: LiquidTap(
-                      onTap: () => Navigator.of(context).pop(),
+                      onTap: () {
+                        if (_busy && _cancelToken != null && !_cancelToken!.isCancelled) {
+                          _cancelToken!.cancel('Cancelled by user');
+                        } else {
+                          Navigator.of(context).pop();
+                        }
+                      },
                       child: Container(
                         height: 50,
                         decoration: ClayDecorations.pill(context),
                         alignment: Alignment.center,
-                        child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w800, color: cn.textPrimary)),
+                        child: Text(_busy ? 'Cancel upload' : 'Cancel', style: TextStyle(fontWeight: FontWeight.w800, color: cn.textPrimary)),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ClayButton(
-                      label: _busy ? 'Posting...' : 'Post',
-                      busy: _busy,
-                      onTap: _busy ? null : () => _submit(depts, wordLimit),
+                    child: CnActionButton(
+                      label: 'Post',
+                      loadingLabel: 'Posting…',
+                      successLabel: 'Posted!',
+                      loading: _busy,
+                      height: 50,
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              await _submit(depts, wordLimit);
+                              return null;
+                            },
                     ),
                   ),
                 ],

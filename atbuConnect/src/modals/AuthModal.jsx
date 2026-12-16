@@ -2,7 +2,11 @@ import { useState, useId, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Ic from '../components/Ic';
 import BrandMark from '../components/BrandMark';
+import { IllustratedAvatar } from '../components/ui/UserAvatar';
+import ActionButton from '../components/ui/ActionButton';
+import { useUniversity } from '../university';
 import useDialog from '../hooks/useDialog';
+import { useValidationShake } from '../motion';
 import GoogleButton, { googleEnabled } from '../components/GoogleButton';
 import { useI18n } from '../i18n';
 import { login, register, forgotPassword, verifyResetCode, resetPassword } from '../api/auth';
@@ -60,8 +64,21 @@ const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 
 function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess }) {
   const { t } = useI18n();
+  const { uni } = useUniversity();
   const navigate = useNavigate();
   const uid = useId();
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   // mode: "auth" | "forgot" | "sug-status"
   const [mode, setMode] = useState(initialResetToken ? "forgot" : "auth");
@@ -75,6 +92,7 @@ function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess })
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [fe, setFe] = useState({});
+  const [shaking, triggerShake] = useValidationShake();
 
   // Forgot password state (step 1: email, step 2: 6-digit code, step 3: new password)
   const [fpStep, setFpStep] = useState(initialResetToken ? 3 : 1);
@@ -108,15 +126,28 @@ function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess })
     if (loading) return;
     setError(""); setInfo("");
     const errs = {};
-    if (!form.id.trim()) errs.id = "Enter your username or email.";
+    if (!form.id.trim()) errs.id = "Enter your username, email, or phone number.";
     if (!form.pass) errs.pass = t("auth.err.pass");
     setFe(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      triggerShake();
+      return;
+    }
     setLoading(true);
     try {
       onSuccess(await login(form.id.trim(), form.pass));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t("auth.err.signin"));
+      const msg = err instanceof ApiError ? err.message : t("auth.err.signin");
+      const data = err instanceof ApiError ? err.data : null;
+      const field = data && typeof data === "object" ? data.field : null;
+      if (field === "username") {
+        setFe({ id: msg });
+      } else if (field === "password") {
+        setFe({ pass: msg });
+      } else {
+        setError(msg);
+      }
+      triggerShake();
     } finally {
       setLoading(false);
     }
@@ -226,6 +257,123 @@ function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess })
   const goApplySug = () => { requestClose(); navigate("/apply"); };
 
   const titleId = `${uid}-title`;
+  const useMobileSignIn = isMobileViewport && mode === "auth" && !active;
+
+  // §4 Sign-In redesign — Mobile Web (<= 767px) ONLY. Desktop web sign-in stays untouched below.
+  if (useMobileSignIn) {
+    return (
+      <div
+        className={`overlay auth-modal-overlay m-signin-overlay${closing ? " closing" : ""}`}
+        style={{ zIndex: 2000 }}
+        onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}
+      >
+        <div
+          ref={ref}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          className="m-signin-frame cn-modal-surface"
+        >
+          <button type="button" className="m-signin-close cn-press" onClick={requestClose} aria-label={t("auth.close")}>
+            <Ic n="x" s={18} c="#fff" stroke={2.4} />
+          </button>
+
+          {/* Dark upper canvas with 3 overlapping circular avatars + floating pill + decorative dots */}
+          <div className="m-signin-top">
+            <span className="m-dot m-dot--1" aria-hidden="true" />
+            <span className="m-dot m-dot--2" aria-hidden="true" />
+            <span className="m-dot m-dot--3" aria-hidden="true" />
+            <span className="m-dot m-dot--4" aria-hidden="true" />
+
+            <div className="m-signin-avatars" aria-hidden="true">
+              <div className="m-av m-av--1">
+                <IllustratedAvatar variant="wave" size={86} discBg="#FCE7F3" />
+              </div>
+              <div className="m-av m-av--2">
+                <IllustratedAvatar variant="glasses" size={68} discBg="#DBEAFE" />
+              </div>
+              <div className="m-av m-av--3">
+                <IllustratedAvatar variant="female" size={72} discBg="#D1FAE5" />
+              </div>
+              <span className="m-signin-pill">{uni?.shortName || "CNET"}</span>
+            </div>
+
+            <h2 id={titleId} className="m-signin-headline">
+              Let&apos;s get you<br />signed in!
+            </h2>
+          </div>
+
+          {/* White/themed bottom sheet with scooped bottom notch seating Sign In button */}
+          <form className="m-signin-sheet-wrap" onSubmit={handleLogin} noValidate>
+            <div className="m-signin-sheet">
+              <p className="m-signin-signup-row">
+                <span>Don&apos;t have an account?</span>
+                <button type="button" className="auth-link" onClick={() => switchTo(true)}>
+                  Sign up
+                </button>
+              </p>
+
+              {error && <div className={`auth-alert${shaking ? " cn-shake" : ""}`} role="alert">{error}</div>}
+              {info && <div className="auth-info" role="status">{info}</div>}
+
+              <div className={`m-signin-fields${shaking ? " cn-shake" : ""}`}>
+                <Field
+                  id={`${uid}-mlid`}
+                  label=""
+                  value={form.id}
+                  error={fe.id}
+                  onChange={(e) => upd("id", e.target.value)}
+                  placeholder="Username or email"
+                  autoComplete="username"
+                  disabled={loading}
+                />
+                <Field
+                  id={`${uid}-mlpw`}
+                  label=""
+                  type={showLoginPw ? "text" : "password"}
+                  value={form.pass}
+                  error={fe.pass}
+                  onChange={(e) => upd("pass", e.target.value)}
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  disabled={loading}
+                  rightSlot={<PasswordEyeBtn shown={showLoginPw} onToggle={() => setShowLoginPw((s) => !s)} />}
+                />
+              </div>
+
+              <div className="m-signin-forgot">
+                <button
+                  type="button"
+                  className="auth-link"
+                  onClick={() => { setError(""); setInfo(""); setMode("forgot"); setFpStep(1); }}
+                >
+                  Forgot password?
+                </button>
+              </div>
+            </div>
+
+            {/* Scooped notch cutout + centered Sign In ActionButton */}
+            <div className="m-signin-notch-bar">
+              <svg className="m-signin-notch-svg" viewBox="0 0 360 56" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,0 L360,0 L360,34 C360,46 350,56 338,56 L266,56 C246,56 238,10 180,10 C122,10 114,56 94,56 L22,56 C10,56 0,46 0,34 Z" />
+              </svg>
+              <ActionButton
+                type="submit"
+                variant="dark"
+                loading={loading}
+                loadingLabel="Signing in…"
+                successLabel="Welcome!"
+                className="m-signin-notch-btn"
+              >
+                Sign In
+              </ActionButton>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -373,12 +521,12 @@ function AuthModal({ tab: initTab, initialResetToken = "", onClose, onSuccess })
                       <p style={{ fontSize: 13, color: "var(--mut)" }}>Sign in to CampusNetwork (Cenet)</p>
                     </div>
 
-                    {!active && error && <div className="auth-alert" role="alert">{error}</div>}
+                    {!active && error && <div className={`auth-alert${shaking ? " cn-shake" : ""}`} role="alert">{error}</div>}
                     {!active && info && <div className="auth-info" role="status">{info}</div>}
 
                     <SocialRow label="or" onUser={finish} onError={setError} />
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 8 }}>
+                    <div className={shaking && !active ? "cn-shake" : ""} style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 8 }}>
                       <Field id={`${uid}-lid`} label="Username or email" value={form.id} error={fe.id}
                         onChange={(e) => upd("id", e.target.value)} placeholder="username or email" autoComplete="username" disabled={loading}
                         data-autofocus={initTab !== "register" ? "" : undefined} />

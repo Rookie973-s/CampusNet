@@ -576,6 +576,25 @@ class PostTile extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (q.repostedByName.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.repeat_rounded, size: 14, color: context.cn.textMuted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${q.repostedByName} reposted',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.cn.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (q.isCommunityPost && q.communityName.isNotEmpty) ...[
             LiquidTap(
               onTap: () => context.push('/community/${q.communitySlug}'),

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Ic from "../components/Ic";
 import { Modal, Skel } from "../components/ui/shared";
+import { CommunitiesLanding, useSectionLanding } from "../components/landings/SectionLandings";
 import {
   COMMUNITY_CATEGORIES, listCommunities, createCommunity, followCommunity, unfollowCommunity,
 } from "../api/communities";
@@ -85,6 +86,7 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
   const [myComms, setMyComms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
+  const { showLanding, dismiss: dismissLanding, revisit: revisitLanding } = useSectionLanding("communities", user?.id);
 
   // Create form state
   const [form, setForm] = useState({
@@ -155,6 +157,10 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
   const popular = communities.slice(0, 6);
   const recentlyActive = [...communities].filter((c) => c.last_activity).slice(0, 6);
 
+  if (showLanding) {
+    return <CommunitiesLanding onContinue={dismissLanding} />;
+  }
+
   return (
     <div className="comm-page">
       {/* Header + Search + Create CTA */}
@@ -163,13 +169,24 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
           <h1>Communities</h1>
           <p>Discover, follow, and connect around shared {uni.shortName} interests, tech groups, sports, and departmental updates.</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-navy"
-          onClick={() => (user ? setCreateOpen(true) : onLogin("create a community"))}
-        >
-          <Ic n="plus" s={16} /> Create Community
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            className="land-info-btn cn-press"
+            aria-label="About Communities"
+            title="Replay Communities intro"
+            onClick={revisitLanding}
+          >
+            <Ic n="info" s={17} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-navy"
+            onClick={() => (user ? setCreateOpen(true) : onLogin("create a community"))}
+          >
+            <Ic n="plus" s={16} /> Create Community
+          </button>
+        </div>
       </header>
 
       {/* Search + Sort bar */}

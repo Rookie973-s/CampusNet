@@ -57,23 +57,43 @@ String _sanitizeMsg(String raw, String fallback) {
   return t.length > 180 ? '${t.substring(0, 177)}...' : t;
 }
 
-String parseApiError(Object err, [String fallback = 'Something went wrong. Please try again.']) {
+/// Structured API error for field-level validation & distinct login messages (§14.2).
+class ParsedApiError {
+  const ParsedApiError({required this.message, this.code, this.field});
+  final String message;
+  final String? code;
+  final String? field;
+}
+
+ParsedApiError parseDetailedApiError(Object err, [String fallback = 'Something went wrong. Please try again.']) {
   if (err is DioException) {
     switch (err.type) {
       case DioExceptionType.connectionError:
       case DioExceptionType.unknown:
         if (err.response == null) {
-          return 'No internet connection. Please check your network and try again.';
+          return const ParsedApiError(
+            message: 'No internet connection. Please check your network and try again.',
+            code: 'network_error',
+            field: 'non_field',
+          );
         }
         break;
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return 'The server took too long to respond. Please check your connection and try again.';
+        return const ParsedApiError(
+          message: 'The server took too long to respond. Please check your connection and try again.',
+          code: 'timeout',
+          field: 'non_field',
+        );
       case DioExceptionType.cancel:
-        return 'Request cancelled.';
+        return const ParsedApiError(message: 'Upload cancelled.', code: 'cancelled', field: 'non_field');
       case DioExceptionType.badCertificate:
-        return 'Secure connection could not be verified. Please check your device date/time and network.';
+        return const ParsedApiError(
+          message: 'Secure connection could not be verified. Please check your device date/time and network.',
+          code: 'network_error',
+          field: 'non_field',
+        );
       case DioExceptionType.badResponse:
       default:
         break;
@@ -81,28 +101,57 @@ String parseApiError(Object err, [String fallback = 'Something went wrong. Pleas
 
     final statusCode = err.response?.statusCode ?? 0;
     if (statusCode >= 500) {
-      return 'Something went wrong on our end. Please try again in a moment.';
-    }
-    if (statusCode == 401) {
-      return 'Please sign in to continue.';
+      return const ParsedApiError(
+        message: 'Something went wrong on our end. Please try again in a moment.',
+        code: 'server_error',
+        field: 'non_field',
+      );
     }
 
     final data = err.response?.data;
     if (data is Map) {
-      if (data['detail'] is String) return _sanitizeMsg(data['detail'] as String, fallback);
+      final code = data['code']?.toString();
+      final field = data['field']?.toString();
+      if (data['detail'] is String) {
+        return ParsedApiError(
+          message: _sanitizeMsg(data['detail'] as String, fallback),
+          code: code,
+          field: field,
+        );
+      }
       if (data.isNotEmpty) {
-        final key = data.keys.first;
+        final key = data.keys.firstWhere(
+          (k) => k != 'code' && k != 'field',
+          orElse: () => data.keys.first,
+        );
         final val = data[key];
         final msg = val is List && val.isNotEmpty ? val.first.toString() : val.toString();
         final combined = key == 'non_field_errors' ? msg : '$key: $msg';
-        return _sanitizeMsg(combined, fallback);
+        return ParsedApiError(
+          message: _sanitizeMsg(combined, fallback),
+          code: code,
+          field: field ?? key.toString(),
+        );
       }
-    } else if (data is String) {
-      return _sanitizeMsg(data, fallback);
+    } else if (data is String && data.trim().isNotEmpty) {
+      return ParsedApiError(message: _sanitizeMsg(data, fallback));
     }
-    return fallback;
+
+    if (statusCode == 401) {
+      return const ParsedApiError(
+        message: 'Please sign in to continue.',
+        code: 'unauthorized',
+        field: 'non_field',
+      );
+    }
+    return ParsedApiError(message: fallback);
   }
-  return _sanitizeMsg(err.toString(), fallback);
+  final raw = err.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+  return ParsedApiError(message: _sanitizeMsg(raw, fallback));
+}
+
+String parseApiError(Object err, [String fallback = 'Something went wrong. Please try again.']) {
+  return parseDetailedApiError(err, fallback).message;
 }
 
 class TokenStorage {
@@ -147,7 +196,11 @@ class ApiClient {
           handler.next(options);
         },
         onError: (error, handler) async {
-          if (error.response?.statusCode == 401 && error.requestOptions.extra['_retried'] != true) {
+          final path = error.requestOptions.path;
+          final isAuthEndpoint = path.contains('/auth/login') || path.contains('/auth/register');
+          if (!isAuthEndpoint &&
+              error.response?.statusCode == 401 &&
+              error.requestOptions.extra['_retried'] != true) {
             final refreshed = await _tryRefresh();
             if (refreshed) {
               final opts = error.requestOptions;

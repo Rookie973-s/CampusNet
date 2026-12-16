@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/motion/liquid_motion.dart';
+import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/university/university_provider.dart';
+import '../../core/widgets/action_button.dart';
+import '../../core/widgets/cn_avatar.dart';
 import '../../core/widgets/form_templates.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import 'auth_provider.dart';
@@ -304,6 +307,9 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
   bool _obscure = true;
   bool _busy = false;
   String? _error;
+  String? _userError;
+  String? _passError;
+  int _shakeTrigger = 0;
   String? _info;
 
   @override
@@ -323,6 +329,8 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
   Future<void> _submit() async {
     setState(() {
       _error = null;
+      _userError = null;
+      _passError = null;
       _info = null;
       _busy = true;
     });
@@ -354,8 +362,19 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
           context.go('/feed');
         }
       } else if (_mode == _AuthMode.login) {
-        if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
-          throw Exception('Enter your username, email, or phone and password.');
+        if (_user.text.trim().isEmpty) {
+          setState(() {
+            _userError = 'Please enter your username, email, or phone number.';
+            _shakeTrigger++;
+          });
+          return;
+        }
+        if (_pass.text.isEmpty) {
+          setState(() {
+            _passError = 'Please enter your password.';
+            _shakeTrigger++;
+          });
+          return;
         }
         await auth.login(_user.text.trim(), _pass.text);
         if (mounted) {
@@ -398,7 +417,17 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
         });
       }
     } catch (e) {
-      setState(() => _error = parseApiError(e));
+      final parsed = parseDetailedApiError(e);
+      setState(() {
+        _shakeTrigger++;
+        if (_mode == _AuthMode.login && parsed.field == 'username') {
+          _userError = parsed.message;
+        } else if (_mode == _AuthMode.login && parsed.field == 'password') {
+          _passError = parsed.message;
+        } else {
+          _error = parsed.message;
+        }
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -425,12 +454,17 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
       _AuthMode.forgotReset => 'Choose and confirm your new password',
     };
     final ctaLabel = switch (_mode) {
-      _AuthMode.login => 'Login',
+      _AuthMode.login => 'Sign In',
       _AuthMode.register => 'Sign Up',
       _AuthMode.forgotEmail => 'Send Reset Code',
       _AuthMode.forgotCode => 'Verify Code',
       _AuthMode.forgotReset => 'Reset Password',
     };
+
+    // §4 Sign-In redesign (matches "Sign In" reference: dark avatar header + scooped notch sheet)
+    if (_mode == _AuthMode.login) {
+      return _buildSignInNotchedSheet(context, cn: cn, uni: uni, bottomInset: bottomInset);
+    }
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -494,20 +528,48 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
                 obscureText: _obscure,
               ),
             ] else if (_mode == _AuthMode.login) ...[
-              SageInputField(
-                controller: _user,
-                hint: 'Username, Email or Phone',
-                icon: Icons.person_rounded,
-              ),
-              const SizedBox(height: 12),
-              SageInputField(
-                controller: _pass,
-                hint: 'Password',
-                icon: Icons.lock_rounded,
-                obscureText: _obscure,
-                suffix: IconButton(
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 19),
-                  onPressed: () => setState(() => _obscure = !_obscure),
+              CnShake(
+                trigger: _shakeTrigger,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SageInputField(
+                      controller: _user,
+                      hint: 'Username, Email or Phone',
+                      icon: Icons.person_rounded,
+                    ),
+                    CnExpand(
+                      expanded: _userError != null,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 6),
+                        child: Text(
+                          _userError ?? '',
+                          style: TextStyle(color: cn.danger, fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SageInputField(
+                      controller: _pass,
+                      hint: 'Password',
+                      icon: Icons.lock_rounded,
+                      obscureText: _obscure,
+                      suffix: IconButton(
+                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 19),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                    CnExpand(
+                      expanded: _passError != null,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 6),
+                        child: Text(
+                          _passError ?? '',
+                          style: TextStyle(color: cn.danger, fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 10),
@@ -629,4 +691,369 @@ class _AuthModalSheetState extends ConsumerState<_AuthModalSheet> {
       ),
     );
   }
+
+  Widget _buildSignInNotchedSheet(
+    BuildContext context, {
+    required CampusColors cn,
+    required UniversityConfig uni,
+    required double bottomInset,
+  }) {
+    final isDark = context.isDark;
+    final sheetBg = isDark ? const Color(0xFF161C28) : Colors.white;
+    final txt = isDark ? Colors.white : const Color(0xFF0F172A);
+    final mut = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF0B0E14),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Dark upper avatar cluster + floating campus pill + decorative dots
+                Stack(
+                  children: [
+                    Positioned(
+                      top: 24,
+                      left: 22,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: const BoxDecoration(color: Color(0xFFFBCFE8), shape: BoxShape.circle),
+                      ),
+                    ),
+                    Positioned(
+                      top: 16,
+                      right: 68,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: const BoxDecoration(color: Color(0xFFBBF7D0), shape: BoxShape.circle),
+                      ),
+                    ),
+                    Positioned(
+                      top: 112,
+                      left: 34,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 58,
+                      right: 26,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(color: Color(0xFFFEF08A), shape: BoxShape.circle),
+                      ),
+                    ),
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: CnPressable(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 18),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: 220,
+                            height: 148,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                const Positioned(
+                                  top: 6,
+                                  left: 16,
+                                  child: CnIllustratedAvatar(
+                                    assetPath: CnSceneAvatars.wave,
+                                    size: 86,
+                                    discColor: Color(0xFFFCE7F3),
+                                  ),
+                                ),
+                                const Positioned(
+                                  top: 4,
+                                  right: 12,
+                                  child: CnIllustratedAvatar(
+                                    assetPath: CnSceneAvatars.glasses,
+                                    size: 68,
+                                    discColor: Color(0xFFDBEAFE),
+                                  ),
+                                ),
+                                const Positioned(
+                                  bottom: 0,
+                                  left: 76,
+                                  child: CnIllustratedAvatar(
+                                    assetPath: CnSceneAvatars.female,
+                                    size: 72,
+                                    discColor: Color(0xFFD1FAE5),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 56,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF1E2430).withValues(alpha: 0.88),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.4),
+                                          blurRadius: 18,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      uni.shortName,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            "Let's get you\nsigned in!",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 27,
+                              fontWeight: FontWeight.w900,
+                              height: 1.15,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                // White/dark sheet with scooped bottom notch seating centered Sign In button
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipPath(
+                        clipper: _ScoopedNotchClipper(),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(18, 20, 18, 68),
+                          decoration: BoxDecoration(
+                            color: sheetBg,
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                "Don't have an account?",
+                                style: TextStyle(color: mut, fontSize: 12.5, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 2),
+                              GestureDetector(
+                                onTap: () => setState(() {
+                                  _error = null;
+                                  _userError = null;
+                                  _passError = null;
+                                  _info = null;
+                                  _mode = _AuthMode.register;
+                                }),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  child: Text(
+                                    'Sign up',
+                                    style: TextStyle(color: txt, fontSize: 14, fontWeight: FontWeight.w900),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              if (_error != null)
+                                Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: cn.dangerSoft, borderRadius: BorderRadius.circular(12)),
+                                  child: Text(_error!, style: TextStyle(color: cn.danger, fontWeight: FontWeight.w700, fontSize: 13)),
+                                ),
+                              if (_info != null)
+                                Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: cn.successSoft, borderRadius: BorderRadius.circular(12)),
+                                  child: Text(_info!, style: TextStyle(color: cn.success, fontWeight: FontWeight.w700, fontSize: 13)),
+                                ),
+                              CnShake(
+                                trigger: _shakeTrigger,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SageInputField(
+                                      controller: _user,
+                                      hint: 'Username or email',
+                                      icon: Icons.person_rounded,
+                                    ),
+                                    CnExpand(
+                                      expanded: _userError != null,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 6, left: 6),
+                                        child: Text(
+                                          _userError ?? '',
+                                          style: TextStyle(color: cn.danger, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SageInputField(
+                                      controller: _pass,
+                                      hint: 'Password',
+                                      icon: Icons.lock_rounded,
+                                      obscureText: _obscure,
+                                      suffix: IconButton(
+                                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 19),
+                                        onPressed: () => setState(() => _obscure = !_obscure),
+                                      ),
+                                    ),
+                                    CnExpand(
+                                      expanded: _passError != null,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 6, left: 6),
+                                        child: Text(
+                                          _passError ?? '',
+                                          style: TextStyle(color: cn.danger, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              GestureDetector(
+                                onTap: () => setState(() {
+                                  _error = null;
+                                  _userError = null;
+                                  _passError = null;
+                                  _info = null;
+                                  _mode = _AuthMode.forgotEmail;
+                                }),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  child: Text(
+                                    'Forgot password?',
+                                    style: TextStyle(color: txt, fontWeight: FontWeight.w800, fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Centered Sign In button seated right inside the bottom notch
+                      Positioned(
+                        bottom: 2,
+                        child: SizedBox(
+                          width: 148,
+                          child: CnActionButton(
+                            label: 'Sign In',
+                            loadingLabel: 'Signing in…',
+                            successLabel: 'Welcome!',
+                            loading: _busy,
+                            height: 46,
+                            backgroundColor: const Color(0xFF0B0E14),
+                            onPressed: _busy
+                                ? null
+                                : () async {
+                                    await _submit();
+                                    return null;
+                                  },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Scooped bottom-center notch clipper for §4 Sign-In sheet.
+class _ScoopedNotchClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    const r = 28.0;
+    const notchHalfW = 86.0;
+    const notchDepth = 48.0;
+    final cx = w / 2;
+
+    final p = Path()
+      ..moveTo(r, 0)
+      ..lineTo(w - r, 0)
+      ..quadraticBezierTo(w, 0, w, r)
+      ..lineTo(w, h - r)
+      ..quadraticBezierTo(w, h, w - r, h)
+      ..lineTo(cx + notchHalfW, h)
+      ..cubicTo(
+        cx + notchHalfW - 22,
+        h,
+        cx + notchHalfW - 28,
+        h - notchDepth,
+        cx,
+        h - notchDepth,
+      )
+      ..cubicTo(
+        cx - notchHalfW + 28,
+        h - notchDepth,
+        cx - notchHalfW + 22,
+        h,
+        cx - notchHalfW,
+        h,
+      )
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 0, h - r)
+      ..lineTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..close();
+    return p;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

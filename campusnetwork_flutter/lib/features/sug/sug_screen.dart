@@ -7,10 +7,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
+import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/widgets/morphism_widgets.dart';
+import '../../core/widgets/section_landings.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/landing_screen.dart';
@@ -28,26 +30,60 @@ class _SugScreenState extends ConsumerState<SugScreen> {
   List<Map<String, dynamic>> _all = [];
   String _dept = 'All';
   bool _loading = true;
-  late final PageController _pageCtrl;
-  double _page = 0;
+  bool _showLanding = false;
+  int _activeIdx = 0;
+  final List<int> _history = [];
+  double _dragX = 0;
+  bool _dragging = false;
+  int _flyDir = 0;
 
   @override
   void initState() {
     super.initState();
-    _pageCtrl = PageController(viewportFraction: 0.84)
-      ..addListener(() {
-        if (_pageCtrl.hasClients) {
-          setState(() => _page = _pageCtrl.page ?? 0);
-        }
-      });
+    _checkLanding();
     _load();
     Future.microtask(() => ref.read(departmentsProvider.notifier).ensureLoaded());
   }
 
-  @override
-  void dispose() {
-    _pageCtrl.dispose();
-    super.dispose();
+  Future<void> _checkLanding() async {
+    final uid = ref.read(authProvider).user?.id;
+    final show = await shouldShowSectionLanding('sug', uid);
+    if (mounted && show) setState(() => _showLanding = true);
+  }
+
+  void _dismissLanding() {
+    final uid = ref.read(authProvider).user?.id;
+    markSectionLandingSeen('sug', uid);
+    setState(() => _showLanding = false);
+  }
+
+  void _swipeNext(int total, {int dir = -1}) {
+    if (total <= 1 || _flyDir != 0) return;
+    HapticFeedback.selectionClick();
+    setState(() => _flyDir = dir);
+    Future.delayed(const Duration(milliseconds: 210), () {
+      if (!mounted) return;
+      setState(() {
+        _history.add(_activeIdx);
+        if (_history.length > 24) _history.removeAt(0);
+        _activeIdx = (_activeIdx + 1) % total;
+        _flyDir = 0;
+        _dragX = 0;
+      });
+    });
+  }
+
+  void _undoSwipe(int total) {
+    if (total == 0) return;
+    HapticFeedback.lightImpact();
+    setState(() {
+      if (_history.isNotEmpty) {
+        _activeIdx = _history.removeLast().clamp(0, total - 1);
+      } else if (_activeIdx > 0) {
+        _activeIdx--;
+      }
+      _dragX = 0;
+    });
   }
 
   Future<void> _load() async {
@@ -165,6 +201,10 @@ class _SugScreenState extends ConsumerState<SugScreen> {
       Future.microtask(() => ref.read(departmentsProvider.notifier).ensureLoaded());
     }
 
+    if (_showLanding) {
+      return SugLandingView(onContinue: _dismissLanding);
+    }
+
     if (user == null) {
       return Center(
         child: Padding(
@@ -196,6 +236,8 @@ class _SugScreenState extends ConsumerState<SugScreen> {
       return true;
     }).toList();
 
+    final safeIdx = filtered.isEmpty ? 0 : _activeIdx.clamp(0, filtered.length - 1);
+
     final popular = [...filtered]
       ..sort((a, b) {
         final ra = (a['sug_rating'] as num?)?.toDouble() ?? 0;
@@ -221,6 +263,20 @@ class _SugScreenState extends ConsumerState<SugScreen> {
                       Text('Meet the SUG', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: cn.textPrimary)),
                       Text('Verified Student Union Government reps', style: TextStyle(color: cn.textMuted, fontSize: 12.5)),
                     ],
+                  ),
+                ),
+                CnPressable(
+                  onTap: () => setState(() => _showLanding = true),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: cn.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: cn.borderSubtle),
+                    ),
+                    child: Icon(Icons.info_outline_rounded, size: 18, color: cn.textMuted),
                   ),
                 ),
                 LiquidTap(
@@ -252,9 +308,9 @@ class _SugScreenState extends ConsumerState<SugScreen> {
               onChanged: (v) {
                 setState(() {
                   _dept = v;
-                  _page = 0;
+                  _activeIdx = 0;
+                  _history.clear();
                 });
-                if (_pageCtrl.hasClients) _pageCtrl.jumpToPage(0);
               },
             ),
           ),
@@ -271,57 +327,185 @@ class _SugScreenState extends ConsumerState<SugScreen> {
               ),
             )
           else ...[
-            // Horizontal snapping PageView with scroll-driven scale/parallax (SUG video ref)
-            SizedBox(
-              height: 410,
-              child: PageView.builder(
-                controller: _pageCtrl,
-                itemCount: filtered.length,
-                onPageChanged: (_) => HapticFeedback.selectionClick(),
-                itemBuilder: (ctx, i) {
-                  final delta = (_page - i).clamp(-1.0, 1.0);
-                  final scale = 1.0 - (delta.abs() * 0.08);
-                  final translateY = delta.abs() * 14.0;
-                  final opacity = (1.0 - delta.abs() * 0.25).clamp(0.7, 1.0);
-                  return Transform.translate(
-                    offset: Offset(0, translateY),
-                    child: Transform.scale(
-                      scale: scale,
-                      child: Opacity(
-                        opacity: opacity,
-                        child: _SugHeroCard(
-                          rep: filtered[i],
-                          parallax: delta,
-                          onRate: () => _openRateModal(filtered[i]),
-                          onMessage: () => _messageRep(filtered[i]),
-                          onTapProfile: () {
-                            final id = (filtered[i]['id'] as num?)?.toInt();
-                            if (id != null) context.push('/user/$id');
-                          },
-                        ),
-                      ),
-                    ),
-                  );
-                },
+            // §7 Fanned overlapping stacked card deck (identical behaviour to website)
+            Semantics(
+              label: 'SUG card ${safeIdx + 1} of ${filtered.length}',
+              child: SizedBox(
+                height: 425,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragStart: (_) {
+                    if (_flyDir != 0) return;
+                    setState(() => _dragging = true);
+                  },
+                  onHorizontalDragUpdate: (d) {
+                    if (!_dragging) return;
+                    setState(() => _dragX = (_dragX + d.delta.dx).clamp(-240.0, 240.0));
+                  },
+                  onHorizontalDragEnd: (d) {
+                    if (!_dragging) return;
+                    final vx = d.primaryVelocity ?? 0;
+                    setState(() => _dragging = false);
+                    if (_dragX.abs() > 75 || vx.abs() > 480) {
+                      final dir = (_dragX != 0 ? _dragX : -vx) < 0 ? -1 : 1;
+                      _swipeNext(filtered.length, dir: dir);
+                    } else {
+                      setState(() => _dragX = 0);
+                    }
+                  },
+                  child: Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      // Floating status badges around the stack
+                      const Positioned(top: 6, left: 22, child: _SugFloatEmoji('✨')),
+                      const Positioned(top: 10, right: 20, child: _SugFloatEmoji('🏛️')),
+                      const Positioned(bottom: 14, left: 24, child: _SugFloatEmoji('🔥')),
+                      const Positioned(bottom: 12, right: 24, child: _SugFloatEmoji('👍')),
+
+                      for (final depth in [2, 1, 0])
+                        if (depth == 0 || filtered.length > depth)
+                          Builder(
+                            builder: (_) {
+                              final idx = (safeIdx + depth) % filtered.length;
+                              final isTop = depth == 0;
+                              final tx = isTop
+                                  ? (_flyDir != 0 ? _flyDir * 390.0 : _dragX)
+                                  : (depth == 1 ? 22.0 : -22.0);
+                              final ty = isTop ? _dragX.abs() * 0.05 : depth * 10.0;
+                              final angle = isTop
+                                  ? (_flyDir != 0 ? _flyDir * 0.28 : _dragX * 0.0012)
+                                  : (depth == 1 ? 0.11 : -0.11);
+                              final scale = isTop ? 1.0 : (depth == 1 ? 0.92 : 0.86);
+                              final opacity = isTop
+                                  ? (_flyDir != 0 ? 0.0 : 1.0)
+                                  : (depth == 1 ? 0.86 : 0.72);
+                              final rep = filtered[idx];
+                              return AnimatedPositioned(
+                                duration: _dragging && isTop
+                                    ? Duration.zero
+                                    : CnMotion.duration(context, const Duration(milliseconds: 260)),
+                                curve: CnMotion.easeOut,
+                                left: 28 + tx,
+                                right: 28 - tx,
+                                top: 10 + ty,
+                                child: IgnorePointer(
+                                  ignoring: !isTop,
+                                  child: AnimatedOpacity(
+                                    duration: CnMotion.duration(context, const Duration(milliseconds: 200)),
+                                    opacity: opacity,
+                                    child: Transform.rotate(
+                                      angle: angle,
+                                      child: Transform.scale(
+                                        scale: scale,
+                                        child: SizedBox(
+                                          height: 392,
+                                          child: _SugHeroCard(
+                                            rep: rep,
+                                            parallax: isTop ? (_dragX / 240.0).clamp(-1.0, 1.0) : 0.0,
+                                            onRate: () => _openRateModal(rep),
+                                            onMessage: () => _messageRep(rep),
+                                            onTapProfile: () {
+                                              final id = (rep['id'] as num?)?.toInt();
+                                              if (id != null) context.push('/user/$id');
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            // Page indicator dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (int i = 0; i < math.min(filtered.length, 10); i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: _page.round() == i ? 20 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: _page.round() == i ? cn.accent : cn.borderBright,
-                      borderRadius: BorderRadius.circular(99),
+            // Undo / Dots + "X of N" / Next controls
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CnPressable(
+                    enabled: _history.isNotEmpty || safeIdx > 0,
+                    onTap: () => _undoSwipe(filtered.length),
+                    child: Opacity(
+                      opacity: (_history.isNotEmpty || safeIdx > 0) ? 1.0 : 0.4,
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: cn.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: cn.borderSubtle),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.undo_rounded, size: 17, color: cn.textPrimary),
+                            const SizedBox(width: 6),
+                            Text(
+                              _history.isNotEmpty ? 'Undo' : 'Prev',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: cn.textPrimary),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-              ],
+                  const Spacer(),
+                  Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (int i = 0; i < math.min(filtered.length, 8); i++)
+                            AnimatedContainer(
+                              duration: CnMotion.duration(context, const Duration(milliseconds: 220)),
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              width: safeIdx == i ? 20 : 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: safeIdx == i ? cn.accent : cn.borderBright,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${safeIdx + 1} of ${filtered.length}',
+                        style: TextStyle(color: cn.textMuted, fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  CnPressable(
+                    enabled: filtered.length > 1,
+                    onTap: () => _swipeNext(filtered.length, dir: -1),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: cn.accent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Next', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.white)),
+                          SizedBox(width: 6),
+                          Icon(Icons.arrow_forward_rounded, size: 17, color: Colors.white),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 22),
             // Popular / Top-Rated strip
@@ -348,12 +532,11 @@ class _SugScreenState extends ConsumerState<SugScreen> {
                   return LiquidTap(
                     onTap: () {
                       final idx = filtered.indexOf(rep);
-                      if (idx >= 0 && _pageCtrl.hasClients) {
-                        _pageCtrl.animateToPage(
-                          idx,
-                          duration: const Duration(milliseconds: 360),
-                          curve: Curves.easeOutCubic,
-                        );
+                      if (idx >= 0) {
+                        setState(() {
+                          _history.add(safeIdx);
+                          _activeIdx = idx;
+                        });
                       }
                     },
                     child: Container(
@@ -687,6 +870,33 @@ class _SugHeroCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class _SugFloatEmoji extends StatelessWidget {
+  const _SugFloatEmoji(this.emoji);
+  final String emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    final cn = context.cn;
+    return IgnorePointer(
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: cn.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: cn.borderSubtle),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 12, offset: const Offset(0, 5)),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Text(emoji, style: const TextStyle(fontSize: 16)),
       ),
     );
   }

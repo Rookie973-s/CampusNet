@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Ic from "../Ic";
+import ActionButton from "./ActionButton";
 import UserAvatar from "./UserAvatar";
 import { searchUsers } from "../../api/users";
 
@@ -257,14 +258,18 @@ export default function RichComposer({
             {maxWords ? `${words}/${maxWords} words` : `${value.length}/${maxChars}`}
           </span>
           {onSubmit && (
-            <button
+            <ActionButton
               type="button"
-              className="btn btn-navy rc-submit"
+              variant="primary"
+              className="rc-submit"
+              loading={submitting}
+              loadingLabel="Sending…"
+              successLabel="Sent"
               disabled={submitting || disabled || overWords || overChars || (!value.trim() && !image)}
               onClick={onSubmit}
             >
-              {submitting ? <span className="auth-spinner" aria-hidden="true" /> : submitLabel}
-            </button>
+              {submitLabel}
+            </ActionButton>
           )}
         </div>
       </div>

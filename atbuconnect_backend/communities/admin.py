@@ -3,7 +3,8 @@ from django.contrib import admin
 from departments.admin_tenancy import CampusScopedAdminMixin
 
 from .models import (
-    Community, CommunityMembership, CommunityPost, CommunityPostComment, CommunityPostReport,
+    Community, CommunityMembership, CommunityPost, CommunityPostBookmark,
+    CommunityPostComment, CommunityPostReport, CommunityPostRepost,
 )
 
 
@@ -43,3 +44,16 @@ class CommunityPostReportAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
     campus_lookup = "post__community__university"
     list_display = ["post", "reporter", "reason", "resolved", "created_at"]
     list_filter = ["resolved"]
+
+
+@admin.register(CommunityPostRepost)
+class CommunityPostRepostAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "post__community__university"
+    list_display = ["post", "user", "created_at"]
+    search_fields = ["post__title", "user__username"]
+
+
+@admin.register(CommunityPostBookmark)
+class CommunityPostBookmarkAdmin(CampusScopedAdminMixin, admin.ModelAdmin):
+    campus_lookup = "post__community__university"
+    list_display = ["post", "user", "created_at"]

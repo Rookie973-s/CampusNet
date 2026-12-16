@@ -16,6 +16,7 @@ urlpatterns = [
     path("auth/reset-password/", views.ResetPasswordView.as_view(), name="auth-reset-password"),
     path("auth/send-verification/", views.SendEmailVerificationView.as_view(), name="auth-send-verification"),
     path("auth/verify-email/", views.VerifyEmailView.as_view(), name="auth-verify-email"),
+    path("auth/unsubscribe/", views.UnsubscribeMarketingView.as_view(), name="auth-unsubscribe"),
     path("auth/google/", views.GoogleLoginView.as_view(), name="auth-google"),
 
     # User discovery, profiles, followers, SUG ratings

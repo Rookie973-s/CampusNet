@@ -56,3 +56,95 @@ class PushToken(models.Model):
 
     def __str__(self):
         return f"{self.user} ({self.platform}): {self.token[:24]}"
+
+
+class EmailBroadcast(models.Model):
+    """§15.2 Admin-composed engagement email broadcast sent via Brevo in background batches."""
+
+    class Audience(models.TextChoices):
+        ALL = "all", "All users"
+        UNIVERSITY = "university", "Specific university"
+        VERIFIED = "verified", "Verified students & SUG only"
+        INACTIVE = "inactive", "Inactive for N days"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SCHEDULED = "scheduled", "Scheduled"
+        SENDING = "sending", "Sending"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+
+    subject = models.CharField(max_length=180)
+    preheader = models.CharField(max_length=180, blank=True, help_text="Short preview text shown in inbox list.")
+    heading = models.CharField(max_length=200)
+    body = models.TextField(help_text="Main message text (blank lines create paragraphs).")
+    image_url = models.URLField(blank=True, help_text="Optional banner image URL (HTTPS).")
+    cta_label = models.CharField(max_length=60, blank=True, default="Open Campus Network")
+    cta_url = models.URLField(blank=True, default="https://campusnetwork.com.ng")
+
+    audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.ALL)
+    university = models.CharField(max_length=16, blank=True, help_text="Required when audience=university (atbu, fuhsa, sazu).")
+    inactive_days = models.PositiveIntegerField(default=7, help_text="Used when audience=inactive.")
+    scheduled_for = models.DateTimeField(null=True, blank=True)
+
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    sent_count = models.PositiveIntegerField(default=0)
+    failed_count = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"[{self.status.upper()}] {self.subject}"
+
+
+class PushBroadcast(models.Model):
+    """§15.3 Admin-sent or automated engagement push (respects 1/day cap, quiet hours 22:00-07:00 WAT & opt-out)."""
+
+    class Audience(models.TextChoices):
+        ALL = "all", "All users"
+        UNIVERSITY = "university", "Specific university"
+        VERIFIED = "verified", "Verified students & SUG only"
+        INACTIVE = "inactive", "Inactive for N days"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SENT = "sent", "Sent"
+        DEFERRED_QUIET = "deferred", "Deferred (Quiet Hours)"
+
+    title = models.CharField(max_length=120)
+    body = models.CharField(max_length=240)
+    deep_link = models.CharField(max_length=255, default="/feed", help_text="App/site path e.g. /feed, /sug, /library, /communities")
+    audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.ALL)
+    university = models.CharField(max_length=16, blank=True)
+    inactive_days = models.PositiveIntegerField(default=7)
+    is_promotional = models.BooleanField(default=True, help_text="Enforces 1/day cap, Africa/Lagos quiet hours, and opt-out.")
+
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    sent_count = models.PositiveIntegerField(default=0)
+    skipped_count = models.PositiveIntegerField(default=0)
+    failed_count = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"[{self.status.upper()}] {self.title}"
+
+
+class PromoPushLog(models.Model):
+    """Tracks per-user promotional push timestamps to enforce the daily frequency cap (§15.3)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="promo_push_logs")
+    broadcast = models.ForeignKey(PushBroadcast, on_delete=models.SET_NULL, null=True, blank=True)
+    sent_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-sent_at"]

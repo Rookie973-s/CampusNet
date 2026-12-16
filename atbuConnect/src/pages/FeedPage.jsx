@@ -45,7 +45,7 @@ function LeftSidebarTopics({ topicF, setTopicF, depts, stats }) {
   const allTopics = [{ name: "All Questions", color: T.gold, count: stats.questions }, ...depts];
 
   return (
-    <div className="card" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: "calc(100vh - 120px)" }}>
+    <div className="card" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: "calc(100dvh - 120px)" }}>
       <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--brd)", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
         <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: .5, color: "var(--faint)" }}>Browse Topics</span>
         <button type="button" onClick={() => setTopicF("All")} style={{ fontSize: 12, color: T.gold, fontWeight: 600, cursor: "pointer", background: "none", border: "none", fontFamily: "inherit" }}>Clear</button>

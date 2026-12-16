@@ -171,7 +171,7 @@ const GlobalStyle = () => (
     .overlay.closing{animation:fadeOut .18s ease both}
     @keyframes fadeIn{from{opacity:0}to{opacity:1}}
     .overlay.closing .modal{animation:popOut .18s ease both}
-    .modal{background:var(--clay-grad);width:100%;border-radius:var(--r-xl);box-shadow:var(--sh-3);overflow:hidden;animation:popIn .3s var(--ease-liquid) both;border:1.5px solid var(--brd);max-height:min(90vh,calc(100dvh - 32px));overflow-y:auto;position:relative}
+    .modal{background:var(--clay-grad);width:100%;border-radius:var(--r-xl);box-shadow:var(--sh-3);overflow:hidden;animation:popIn .3s var(--ease-liquid) both;border:1.5px solid var(--brd);max-height:min(90dvh,calc(100dvh - 32px));overflow-y:auto;overscroll-behavior:contain;position:relative}
     .modal-x{position:absolute;top:12px;right:12px;z-index:5;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surfH);border:1px solid var(--brdS);color:var(--txt);box-shadow:var(--sh-1);transition:transform .15s var(--ease-liquid),background .15s}
     .modal-x:hover{background:var(--surfA)}
     .modal-x:active{transform:scale(.92);box-shadow:var(--sh-press)}
@@ -216,7 +216,7 @@ const GlobalStyle = () => (
 
     /* ── SIDEBARS ── */
     .lsb{width:250px;flex-shrink:0;position:sticky;top:100px;height:max-content}
-    .lsb-topics{max-height:calc(100vh - 160px);overflow-y:auto;overscroll-behavior:contain}
+    .lsb-topics{max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain}
     .lsb-topics::-webkit-scrollbar{width:3px}
     .lsb-topics::-webkit-scrollbar-thumb{background:rgba(59,130,246,.3);border-radius:10px}
     @media(max-width:1050px){.lsb{display:none}}
@@ -449,23 +449,24 @@ const GlobalStyle = () => (
 
     /* ── MOBILE DRAWER ── */
     .mob-drawer-overlay{
-      position:fixed;inset:0;z-index:1500;
+      position:fixed;inset:0;z-index:2600;
       background:rgba(0,0,0,.55);backdrop-filter:blur(5px);
+      overscroll-behavior:none;touch-action:none;
       animation:fadeUp .18s ease;
     }
     .mob-drawer{
-      position:absolute;top:0;right:0;width:288px;height:100%;
+      position:absolute;top:0;right:0;width:min(300px,86vw);height:100dvh;max-height:100dvh;
       background:var(--surf);border-left:1px solid var(--brd);
       box-shadow:-24px 0 60px rgba(0,0,0,.28);
-      display:flex;flex-direction:column;
-      animation:slideInRight .3s var(--ease-liquid) both;
+      display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;
+      animation:slideInRight .26s cubic-bezier(.22,1,.36,1) both;
     }
     @keyframes slideInRight{from{transform:translateX(100%)}to{transform:translateX(0)}}
     .mob-drawer-item{
-      display:flex;align-items:center;gap:14px;
-      padding:14px 20px;font-size:15px;font-weight:600;
+      display:flex;align-items:center;gap:14px;min-height:48px;
+      padding:12px 20px;font-size:15px;font-weight:600;
       color:var(--txt);background:none;border:none;cursor:pointer;
-      font-family:inherit;transition:all .15s;text-align:left;width:100%;
+      font-family:inherit;transition:all .15s;text-align:left;width:100%;text-decoration:none;
     }
     .mob-drawer-item:hover{background:var(--surfH)}
     .mob-drawer-item.on{color:#3B82F6;background:rgba(59,130,246,.08)}

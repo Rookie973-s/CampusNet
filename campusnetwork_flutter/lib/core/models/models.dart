@@ -23,6 +23,8 @@ class CNUser {
     this.title = '',
     this.university = 'atbu',
     this.isOgAdmin = false,
+    this.marketingEmailsOptOut = false,
+    this.promoPushOptOut = false,
   });
 
   final int id;
@@ -46,6 +48,8 @@ class CNUser {
   final String title;
   final String university;
   final bool isOgAdmin;
+  final bool marketingEmailsOptOut;
+  final bool promoPushOptOut;
 
   factory CNUser.fromJson(Map<String, dynamic> j) {
     final fn = (j['first_name'] ?? '').toString();
@@ -75,6 +79,8 @@ class CNUser {
       university: (j['university'] ?? 'atbu').toString().trim().toLowerCase(),
       isOgAdmin: j['is_og_admin'] == true ||
           (j['email'] ?? '').toString().trim().toLowerCase() == 'rookiepondeck@gmail.com',
+      marketingEmailsOptOut: j['marketing_emails_opt_out'] == true,
+      promoPushOptOut: j['promo_push_opt_out'] == true,
     );
   }
 }
@@ -181,6 +187,9 @@ class QuestionItem {
     this.communitySlug = '',
     this.communityName = '',
     this.communityAccentColor = '#2563EB',
+    this.repostsCount = 0,
+    this.reposted = false,
+    this.repostedByName = '',
   });
 
   final int id;
@@ -219,6 +228,9 @@ class QuestionItem {
   final String communitySlug;
   final String communityName;
   final String communityAccentColor;
+  final int repostsCount;
+  final bool reposted;
+  final String repostedByName;
 
   String get uniqueKey => feedKey.isNotEmpty ? feedKey : (isCommunityPost ? 'cp-$id' : 'q-$id');
 
@@ -270,6 +282,9 @@ class QuestionItem {
         communitySlug: communitySlug,
         communityName: communityName,
         communityAccentColor: communityAccentColor,
+        repostsCount: repostsCount,
+        reposted: reposted,
+        repostedByName: repostedByName,
       );
 
   factory QuestionItem.fromJson(Map<String, dynamic> j) {
@@ -317,6 +332,11 @@ class QuestionItem {
       communitySlug: (j['community_slug'] ?? '').toString(),
       communityName: (j['community_name'] ?? '').toString(),
       communityAccentColor: (j['community_accent_color'] ?? '#2563EB').toString(),
+      repostsCount: (j['reposts_count'] as num?)?.toInt() ?? 0,
+      reposted: j['reposted'] == true,
+      repostedByName: j['reposted_by'] is Map
+          ? ((j['reposted_by']['name'] ?? j['reposted_by']['username'] ?? '').toString())
+          : '',
     );
   }
 }

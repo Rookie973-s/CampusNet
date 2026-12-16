@@ -24,9 +24,16 @@ export default function TopNav({
   const { uni } = useUniversity();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  const [activeMenuIcon, setActiveMenuIcon] = useState(null); // §12 icon morph: bell | users | chat | megaphone | settings | null (avatar)
   const [hidden, setHidden] = useState(false);
   const wrap = useRef(null);
+  const avatarTriggerRef = useRef(null);
   const lastY = useRef(0);
+
+  // Return navbar icon to avatar when user signs out
+  useEffect(() => {
+    if (!user) setActiveMenuIcon(null);
+  }, [user]);
 
   useEffect(() => {
     if (variant !== "bar") { setHidden(false); return; }
@@ -128,20 +135,37 @@ export default function TopNav({
 
           {user && (
             <div className="tn-pop">
-              <button type="button" className="tn-avatar" aria-haspopup="true" aria-expanded={userOpen}
-                aria-label={t("nav.account")} onClick={() => { setUserOpen((p) => !p); setNotifOpen(false); }}
-                style={{ padding: 0, overflow: "visible", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <UserAvatar src={user.avatarUrl} av={user.av || (user.name || "?")[0]} bg={user.bg} size={40} border="none" />
+              <button
+                ref={avatarTriggerRef}
+                type="button"
+                className={`tn-avatar tn-avatar--liquid${userOpen ? " is-open" : ""}${activeMenuIcon ? " is-morphed" : ""}`}
+                aria-haspopup="menu"
+                aria-expanded={userOpen}
+                aria-label={t("nav.account")}
+                onClick={() => { setUserOpen((p) => !p); setNotifOpen(false); }}
+                style={{ padding: 0, overflow: "visible", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}
+              >
+                <span key={activeMenuIcon || "avatar"} className="tn-morph-slot">
+                  {activeMenuIcon ? (
+                    <span className="tn-morphed-circle">
+                      <Ic n={activeMenuIcon} s={19} c="#ffffff" />
+                    </span>
+                  ) : (
+                    <UserAvatar src={user.avatarUrl} av={user.av || (user.name || "?")[0]} bg={user.bg} size={40} border="none" />
+                  )}
+                </span>
                 {unread > 0 && <span className="tn-badge tn-avatar-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
               </button>
               {userOpen && (
                 <UserDropdown
                   user={user}
                   unread={unread}
-                  onOpenNotifs={() => { setUserOpen(false); setNotifOpen(true); }}
-                  onNavigate={(dest) => { onNav(dest); setUserOpen(false); }}
-                  onLogout={() => { onLogout(); setUserOpen(false); }}
-                  onClose={() => setUserOpen(false)}
+                  activeIcon={activeMenuIcon}
+                  triggerRef={avatarTriggerRef}
+                  onOpenNotifs={() => { setActiveMenuIcon("bell"); setUserOpen(false); setNotifOpen(true); }}
+                  onNavigate={(dest, iconName) => { if (iconName) setActiveMenuIcon(iconName); onNav(dest); setUserOpen(false); }}
+                  onLogout={() => { setActiveMenuIcon(null); onLogout(); setUserOpen(false); }}
+                  onClose={() => { setUserOpen(false); avatarTriggerRef.current?.focus(); }}
                 />
               )}
             </div>

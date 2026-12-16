@@ -171,11 +171,13 @@ export function apiUpload(path, form, { method = "POST", onProgress, signal } = 
   const attempt = (retried) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `${API_BASE}${path}`);
+    xhr.timeout = 180000; // 3-minute timeout for video/media uploads on mobile networks
     xhr.setRequestHeader("X-University", getSelectedUniversity());
     const access = tokenStore.getAccess();
     if (access) xhr.setRequestHeader("Authorization", `Bearer ${access}`);
     if (onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onerror = () => reject(new ApiError("Network error. Check your connection and try again.", 0, null));
+    xhr.onerror = () => reject(new ApiError("Network error while uploading. Check your connection and try again.", 0, null));
+    xhr.ontimeout = () => reject(new ApiError("Upload timed out. Try a smaller video or a faster connection.", 408, null));
     xhr.onabort = () => { const e = new ApiError("Upload cancelled.", 0, null); e.cancelled = true; reject(e); };
     xhr.onload = async () => {
       let data = null;

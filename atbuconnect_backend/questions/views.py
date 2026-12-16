@@ -236,11 +236,13 @@ class QuestionViewSet(viewsets.ModelViewSet):
             mult += 0.55
         return base * mult
 
-    def _serialize_community_post_as_feed_item(self, cp, request):
-        """Adapt a public CommunityPost into the standard Feed item schema with clickable community metadata."""
+    def _serialize_community_post_as_feed_item(self, cp, request, repost=None):
+        """Adapt a public CommunityPost (or a public CommunityPostRepost) into the standard Feed item schema."""
         from .serializers import human_time
         user = request.user if request.user.is_authenticated else None
         liked = bool(user and cp.likes_set.filter(user=user).exists())
+        reposted = bool(user and cp.reposts_set.filter(user=user).exists())
+        saved = bool(user and cp.bookmarks_set.filter(user=user).exists())
         media = []
         if cp.image:
             try:
@@ -267,9 +269,15 @@ class QuestionViewSet(viewsets.ModelViewSet):
         n_likes = getattr(cp, "n_likes", None)
         if n_likes is None:
             n_likes = cp.likes_set.count()
+        n_reposts = cp.reposts_set.count()
+        reposted_by_data = (
+            UserPublicSerializer(repost.user, context={"request": request}).data
+            if repost is not None
+            else None
+        )
         return {
             "id": cp.id,
-            "feed_key": f"cp-{cp.id}",
+            "feed_key": f"cpr-{repost.id}" if repost is not None else f"cp-{cp.id}",
             "public_id": f"cp-{cp.id}",
             "author": UserPublicSerializer(cp.author, context={"request": request}).data,
             "dept": cp.community.name,
@@ -281,21 +289,24 @@ class QuestionViewSet(viewsets.ModelViewSet):
             "media": media,
             "votes": 0,
             "likes": n_likes,
+            "reposts_count": n_reposts,
+            "reposted": reposted,
+            "reposted_by": reposted_by_data,
             "ans": n_ans,
             "views": 0,
             "answered": n_ans > 0,
             "promoted": bool(cp.is_important),
-            "time": human_time(cp.created_at),
+            "time": human_time(repost.created_at if repost is not None else cp.created_at),
             "voted": None,
             "liked": liked,
-            "saved": False,
+            "saved": saved,
             "can_delete": False,
             "can_edit": False,
             "delete_deadline": None,
             "poll_options": [],
             "poll_total_votes": 0,
             "my_poll_option": None,
-            "created_at": cp.created_at.isoformat(),
+            "created_at": (repost.created_at if repost is not None else cp.created_at).isoformat(),
             "edited_at": cp.edited_at.isoformat() if cp.edited_at else None,
             "is_community_post": True,
             "community_post_id": cp.id,
@@ -398,7 +409,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
         qs = self.filter_queryset(self.get_queryset())
 
         if include_community_posts:
-            from communities.models import Community, CommunityPost
+            from communities.models import Community, CommunityPost, CommunityPostRepost
             from departments.tenancy import get_request_university
             uni = get_request_university(request)
             cp_qs = (
@@ -426,7 +437,18 @@ class QuestionViewSet(viewsets.ModelViewSet):
             if ordering == "unanswered":
                 cp_qs = cp_qs.filter(n_ans=0)
 
-            combined = list(qs[:180]) + list(cp_qs.order_by("-created_at")[:60])
+            repost_items = []
+            if not discovery and ordering != "unanswered":
+                repost_items = list(
+                    CommunityPostRepost.objects.filter(
+                        post__community__visibility=Community.Visibility.PUBLIC,
+                        post__community__university=uni,
+                    )
+                    .select_related("user", "post", "post__community", "post__author", "post__author__department")
+                    .order_by("-created_at")[:30]
+                )
+
+            combined = list(qs[:180]) + list(cp_qs.order_by("-created_at")[:60]) + repost_items
             if ordering == "newest" or ordering == "unanswered":
                 combined.sort(key=lambda x: x.created_at, reverse=True)
             else:
@@ -438,6 +460,8 @@ class QuestionViewSet(viewsets.ModelViewSet):
             for item in items_to_serialize:
                 if isinstance(item, Question):
                     out.append(self.get_serializer(item).data)
+                elif isinstance(item, CommunityPostRepost):
+                    out.append(self._serialize_community_post_as_feed_item(item.post, request, repost=item))
                 else:
                     out.append(self._serialize_community_post_as_feed_item(item, request))
             if page is not None:

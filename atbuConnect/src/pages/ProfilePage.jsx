@@ -837,6 +837,45 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                     )}
                   </div>
 
+                  {/* §15.2 & §15.3 Engagement Email & Push Notification Preferences */}
+                  <div style={{ padding: 16, borderRadius: 16, background: "var(--surfH)", display: "flex", flexDirection: "column", gap: 12 }}>
+                    <strong style={{ fontSize: 15 }}>Campus Updates &amp; Notifications</strong>
+                    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontSize: 13.5, cursor: "pointer" }}>
+                      <span>
+                        <strong style={{ display: "block", fontSize: 13.5 }}>Campus broadcast emails</strong>
+                        <span style={{ fontSize: 12, color: "var(--mut)" }}>Seasonal updates &amp; campus highlights (essential account emails always arrive).</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={!user.marketingEmailsOptOut}
+                        onChange={async (e) => {
+                          try {
+                            const updated = await updateMe({ marketing_emails_opt_out: !e.target.checked });
+                            onUserUpdate && onUserUpdate(updated);
+                            toast(updated.marketingEmailsOptOut ? "Unsubscribed from promotional emails." : "Subscribed to campus updates.", "success");
+                          } catch (err) { toast(err.message || "Could not update preference.", "error"); }
+                        }}
+                      />
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontSize: 13.5, cursor: "pointer" }}>
+                      <span>
+                        <strong style={{ display: "block", fontSize: 13.5 }}>Promotional &amp; trending pushes</strong>
+                        <span style={{ fontSize: 12, color: "var(--mut)" }}>Max 1/day · respects quiet hours (10 PM–7 AM WAT).</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={!user.promoPushOptOut}
+                        onChange={async (e) => {
+                          try {
+                            const updated = await updateMe({ promo_push_opt_out: !e.target.checked });
+                            onUserUpdate && onUserUpdate(updated);
+                            toast(updated.promoPushOptOut ? "Promotional pushes muted." : "Promotional pushes enabled.", "success");
+                          } catch (err) { toast(err.message || "Could not update preference.", "error"); }
+                        }}
+                      />
+                    </label>
+                  </div>
+
                   {/* Change Password Section */}
                   <form onSubmit={handleChangePassword} style={{ padding: 16, borderRadius: 16, background: "var(--surfH)", display: "flex", flexDirection: "column", gap: 10 }}>
                     <strong style={{ fontSize: 15 }}>{user.hasUsablePassword ? "Change Password" : "Set Account Password (Google Sign-In Account)"}</strong>

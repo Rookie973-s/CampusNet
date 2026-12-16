@@ -182,28 +182,57 @@ def send_platform_email(
     message: str,
     *,
     allow_formsubmit: bool = True,
+    html_content: str = "",
+    headline: str = "",
+    preheader: str = "",
+    cta_label: str = "",
+    cta_url: str = "",
+    image_url: str = "",
+    why_received: str = "",
+    unsubscribe_url: str = "",
+    is_marketing: bool = False,
 ) -> bool:
-    """Send an email via HTTPS API (Brevo or Resend, ideal for Render Free Tier)
-    or Django's configured EMAIL_BACKEND (SMTP/console), and optionally also notify
-    via FormSubmit for non-secret administrative/workflow emails (e.g. SUG approvals).
+    """Send a branded HTML + plain-text email via Brevo HTTPS API (preferred),
+    Resend, or Django's EMAIL_BACKEND, with optional FormSubmit fallback for
+    non-secret administrative notifications.
 
     NEVER set allow_formsubmit=True for password reset codes or verification tokens!
     """
+    from django.core.mail import EmailMultiAlternatives
+    from config.email_templates import render_branded_email
+
     sent = False
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "CampusNetwork <no-reply@campusnetwork.edu.ng>")
     sender_name, sender_addr = _parse_sender(from_email)
+
+    rendered_html = html_content or render_branded_email(
+        subject=subject,
+        message=message,
+        headline=headline,
+        preheader=preheader,
+        cta_label=cta_label,
+        cta_url=cta_url,
+        image_url=image_url,
+        why_received=why_received,
+        unsubscribe_url=unsubscribe_url,
+        is_marketing=is_marketing,
+    )
 
     brevo_key = (getattr(settings, "BREVO_API_KEY", "") or "").strip()
     resend_key = (getattr(settings, "RESEND_API_KEY", "") or "").strip()
 
     if brevo_key and recipient_email:
         try:
-            payload = json.dumps({
+            body_dict = {
                 "sender": {"name": sender_name, "email": sender_addr},
                 "to": [{"email": recipient_email}],
                 "subject": subject,
+                "htmlContent": rendered_html,
                 "textContent": message,
-            }).encode("utf-8")
+            }
+            if unsubscribe_url:
+                body_dict["headers"] = {"List-Unsubscribe": f"<{unsubscribe_url}>"}
+            payload = json.dumps(body_dict).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.brevo.com/v3/smtp/email",
                 data=payload,
@@ -226,6 +255,7 @@ def send_platform_email(
                 "from": from_email,
                 "to": [recipient_email],
                 "subject": subject,
+                "html": rendered_html,
                 "text": message,
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -246,13 +276,14 @@ def send_platform_email(
 
     if not sent:
         try:
-            send_mail(
+            msg = EmailMultiAlternatives(
                 subject=subject,
-                message=message,
+                body=message,
                 from_email=from_email,
-                recipient_list=[recipient_email],
-                fail_silently=False,
+                to=[recipient_email],
             )
+            msg.attach_alternative(rendered_html, "text/html")
+            msg.send(fail_silently=False)
             sent = True
         except Exception as exc:
             logger.warning("Django email delivery failed for %s: %s", recipient_email, exc)

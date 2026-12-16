@@ -252,10 +252,13 @@ if not DEBUG:
 # Django buffers small uploads in memory and streams bigger ones to disk; these caps
 # reject oversized request bodies early. Per-type limits live in questions.media_validation
 # (images 10 MB, video 100 MB / 5 min) and library.conf (PDF 15 MB).
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # non-file form fields
+DATA_UPLOAD_MAX_MEMORY_SIZE = 30 * 1024 * 1024  # allow safe multipart parsing without premature 400
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 POST_MAX_IMAGE_BYTES = env.int("POST_MAX_IMAGE_BYTES", default=10 * 1024 * 1024)
-POST_MAX_VIDEO_BYTES = env.int("POST_MAX_VIDEO_BYTES", default=100 * 1024 * 1024)
+POST_MAX_VIDEO_BYTES = env.int(
+    "POST_MAX_VIDEO_BYTES",
+    default=100 * 1024 * 1024 if env.bool("USE_S3_MEDIA", default=False) else 25 * 1024 * 1024,
+)
 POST_MAX_VIDEO_SECONDS = env.int("POST_MAX_VIDEO_SECONDS", default=5 * 60)
 
 # ── PDF library ───────────────────────────────────────────────

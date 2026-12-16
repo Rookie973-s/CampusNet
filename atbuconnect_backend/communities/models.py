@@ -148,6 +148,31 @@ class CommunityPostComment(models.Model):
         ordering = ["created_at"]
 
 
+class CommunityPostRepost(models.Model):
+    """§11 Member repost of a community post (unique per user+post; deleted with original)."""
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name="reposts_set")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="community_post_reposts")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        unique_together = ("post", "user")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user} reposted #{self.post_id}"
+
+
+class CommunityPostBookmark(models.Model):
+    """§11 User bookmark/save on a community post (unique per user+post)."""
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name="bookmarks_set")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="community_post_bookmarks")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("post", "user")
+        ordering = ["-created_at"]
+
+
 class CommunityPostReport(models.Model):
     post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name="reports")
     reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name="community_reports")

@@ -5,6 +5,7 @@ import Ic from '../components/Ic';
 import { Modal, Skel, Stars } from '../components/ui/shared';
 import UserAvatar from '../components/ui/UserAvatar';
 import CategoryPicker from '../components/CategoryPicker';
+import { SugLanding, useSectionLanding } from '../components/landings/SectionLandings';
 import { listStaff } from '../api/staff';
 import { getSUGRatings, rateSUG } from '../api/users';
 import { startConversation } from '../api/chat';
@@ -28,8 +29,11 @@ function StaffPage({ user, onLogin, toast }) {
   const [depts, setDepts] = useState([]);
   const [search, setSearch] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
-  const [dragY, setDragY] = useState(0);
+  const [history, setHistory] = useState([]);
+  const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [flyDir, setFlyDir] = useState(0); // -1 left, 1 right, 0 idle
+  const { showLanding, dismiss: dismissLanding, revisit: revisitLanding } = useSectionLanding("sug", user?.id);
 
   // SUG Profile & Rating state
   const [ratingData, setRatingData] = useState(null);
@@ -39,11 +43,16 @@ function StaffPage({ user, onLogin, toast }) {
   const [ratingBusy, setRatingBusy] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
 
-  const startY = useRef(0);
-  const wheelLock = useRef(0);
+  const startX = useRef(0);
+  const startTime = useRef(0);
+  const movedRef = useRef(false);
 
   useEffect(() => {
-    if (!user) { setStaff([]); setLoading(false); return; }
+    if (showLanding) {
+    return <SugLanding onContinue={dismissLanding} />;
+  }
+
+  if (!user) { setStaff([]); setLoading(false); return; }
     setLoading(true);
     listDepartments().then(setDepts).catch(() => {});
     listStaff()
@@ -97,47 +106,77 @@ function StaffPage({ user, onLogin, toast }) {
     return () => { live = false; };
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stepTo = (next) => {
+  const stepTo = (next, recordHistory = false) => {
     if (!filtered.length) return;
     const clamped = Math.max(0, Math.min(filtered.length - 1, next));
+    if (clamped === activeIdx) return;
+    if (recordHistory) setHistory((h) => [...h.slice(-24), activeIdx]);
     setActiveIdx(clamped);
   };
 
-  // Pointer / touch vertical swipe handlers
+  const swipeNext = (dir = -1) => {
+    if (!filtered.length) return;
+    const nextIdx = activeIdx < filtered.length - 1 ? activeIdx + 1 : 0;
+    setFlyDir(dir);
+    setTimeout(() => {
+      setHistory((h) => [...h.slice(-24), activeIdx]);
+      setActiveIdx(nextIdx);
+      setFlyDir(0);
+      setDragX(0);
+    }, 210);
+  };
+
+  const undoSwipe = () => {
+    if (history.length > 0) {
+      const prev = history[history.length - 1];
+      setHistory((h) => h.slice(0, -1));
+      setActiveIdx(Math.min(prev, Math.max(0, filtered.length - 1)));
+      return;
+    }
+    if (activeIdx > 0) setActiveIdx((i) => i - 1);
+  };
+
+  // §7 Stacked-deck horizontal pointer/touch drag with velocity & spring-back
   const onPointerDown = (e) => {
-    if (e.target.closest("button")) return;
-    startY.current = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+    if (e.target.closest("button") || flyDir !== 0) return;
+    startX.current = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+    startTime.current = Date.now();
+    movedRef.current = false;
     setDragging(true);
-    setDragY(0);
+    setDragX(0);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e) => {
     if (!dragging) return;
-    const y = e.clientY ?? e.touches?.[0]?.clientY ?? startY.current;
-    setDragY(Math.max(-160, Math.min(160, y - startY.current)));
+    const x = e.clientX ?? e.touches?.[0]?.clientX ?? startX.current;
+    const dx = Math.max(-240, Math.min(240, x - startX.current));
+    if (Math.abs(dx) > 8) movedRef.current = true;
+    setDragX(dx);
   };
   const onPointerUp = () => {
     if (!dragging) return;
     setDragging(false);
-    if (dragY < -48 && activeIdx < filtered.length - 1) stepTo(activeIdx + 1);
-    else if (dragY > 48 && activeIdx > 0) stepTo(activeIdx - 1);
-    setDragY(0);
-  };
-
-  const onWheel = (e) => {
-    const now = Date.now();
-    if (now - wheelLock.current < 360) return;
-    if (Math.abs(e.deltaY) < 22) return;
-    if (e.deltaY > 0 && activeIdx < filtered.length - 1) {
-      wheelLock.current = now;
-      stepTo(activeIdx + 1);
-    } else if (e.deltaY < 0 && activeIdx > 0) {
-      wheelLock.current = now;
-      stepTo(activeIdx - 1);
+    const dt = Math.max(1, Date.now() - startTime.current);
+    const velocity = Math.abs(dragX) / dt; // px/ms
+    if (Math.abs(dragX) > 78 || (Math.abs(dragX) > 36 && velocity > 0.45)) {
+      if (dragX > 0 && history.length > 0 && activeIdx > 0) {
+        // Reverse right swipe can bring back previous if user drags right from deep in stack?
+        // Per §7: drag left or right promotes next; Undo/reverse restores history.
+        swipeNext(1);
+      } else {
+        swipeNext(dragX < 0 ? -1 : 1);
+      }
+    } else {
+      setDragX(0);
     }
   };
 
   const submitRating = async () => {
-    if (!user) { onLogin("rate SUG representatives"); return; }
+    if (showLanding) {
+    return <SugLanding onContinue={dismissLanding} />;
+  }
+
+  if (!user) { onLogin("rate SUG representatives"); return; }
     if (!selected) return;
     if (myScore < 1 || myScore > 5) { toast("Select a 1 to 5 star performance rating", "error"); return; }
     setRatingBusy(true);
@@ -156,7 +195,11 @@ function StaffPage({ user, onLogin, toast }) {
   };
 
   const openSugChat = async (rep) => {
-    if (!user) { onLogin("message an SUG representative"); return; }
+    if (showLanding) {
+    return <SugLanding onContinue={dismissLanding} />;
+  }
+
+  if (!user) { onLogin("message an SUG representative"); return; }
     setChatBusy(true);
     try {
       const convo = await startConversation(rep.id);
@@ -167,29 +210,42 @@ function StaffPage({ user, onLogin, toast }) {
     } finally { setChatBusy(false); }
   };
 
-  const renderCardSlot = (s, offset) => {
-    // offset: -1 (previous peeking above), 0 (active center), 1 (next peeking below), 2 (far preview)
-    const isCenter = offset === 0;
-    const translatePx = offset * 285 + (dragging ? dragY * (isCenter ? 0.65 : 0.45) : 0);
-    const scale = isCenter ? 1 : offset === 1 || offset === -1 ? 0.91 : 0.84;
-    const opacity = isCenter ? 1 : offset === 1 || offset === -1 ? 0.62 : 0.25;
-    const zIndex = isCenter ? 10 : offset === 1 || offset === -1 ? 6 : 2;
+  const renderCardSlot = (s, stackDepth) => {
+    // stackDepth: 0 = top active card, 1 = peeking right-tilted card, 2 = peeking left-tilted card
+    const isTop = stackDepth === 0;
+    const tx = isTop
+      ? (flyDir !== 0 ? flyDir * 420 : dragX)
+      : stackDepth === 1
+        ? 26
+        : -26;
+    const ty = isTop ? Math.abs(dragX) * 0.05 : stackDepth * 10;
+    const rot = isTop
+      ? (flyDir !== 0 ? flyDir * 18 : dragX * 0.055)
+      : stackDepth === 1
+        ? 7.5
+        : -7.5;
+    const scale = isTop ? 1 : stackDepth === 1 ? 0.93 : 0.88;
+    const opacity = isTop ? (flyDir !== 0 ? 0 : 1) : stackDepth === 1 ? 0.88 : 0.72;
+    const zIndex = 10 - stackDepth;
     const avgScore = s.sugRatingsCount > 0 ? s.sugRating : s.rating;
 
     return (
       <article
         key={s.id}
-        className={`sug-deck-card${isCenter ? " active" : ""}`}
+        className={`sug-deck-card sug-fan-card${isTop ? " active" : ""}`}
+        aria-hidden={!isTop}
         style={{
-          transform: `translateY(${translatePx}px) scale(${scale})`,
+          transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg) scale(${scale})`,
           opacity,
           zIndex,
-          transition: dragging ? "none" : "transform .46s cubic-bezier(.22,1.12,.36,1), opacity .36s ease",
+          pointerEvents: isTop ? "auto" : "none",
+          transition: dragging && isTop
+            ? "none"
+            : "transform 280ms var(--m-ease-out, cubic-bezier(0.22,1,0.36,1)), opacity 220ms ease",
         }}
         onClick={() => {
-          if (offset === -1) stepTo(activeIdx - 1);
-          else if (offset === 1) stepTo(activeIdx + 1);
-          else setSelected(s);
+          if (!isTop || movedRef.current) return;
+          setSelected(s);
         }}
       >
         <div className="sug-deck-banner">
@@ -239,6 +295,10 @@ function StaffPage({ user, onLogin, toast }) {
     );
   };
 
+  if (showLanding) {
+    return <SugLanding onContinue={dismissLanding} />;
+  }
+
   if (!user) {
     return (
       <div style={{ flex: 1, minWidth: 0, maxWidth: 680, margin: "0 auto", padding: "28px 16px 40px" }}>
@@ -264,12 +324,23 @@ function StaffPage({ user, onLogin, toast }) {
 
   return (
     <div style={{ flex: 1, minWidth: 0, maxWidth: 960, margin: "0 auto", padding: "12px 16px 32px" }} className="staff-wrap">
-      <div className="fu" style={{ margin: "6px 0 18px" }}>
-        <h2 style={{ fontSize: 28, marginBottom: 4 }}>Meet the SUG</h2>
-        <p style={{ fontSize: 14, color: "var(--mut)" }}>
-          Verified SUG representatives on CampusNetwork (Cenet). Swipe vertically to explore officials, rate their campus &amp; Cenet performance, or message them directly.{" "}
-          <Link to="/apply" style={{ color: "var(--accent)", fontWeight: 700 }}>Apply for SUG Access</Link>.
-        </p>
+      <div className="fu" style={{ margin: "6px 0 18px", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+        <div>
+          <h2 style={{ fontSize: 28, marginBottom: 4 }}>Meet the SUG</h2>
+          <p style={{ fontSize: 14, color: "var(--mut)" }}>
+            Verified SUG representatives on CampusNetwork (Cenet). Drag cards left or right, tap any card for details &amp; ratings, or message officials directly.{" "}
+            <Link to="/apply" style={{ color: "var(--accent)", fontWeight: 700 }}>Apply for SUG Access</Link>.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="land-info-btn cn-press"
+          aria-label="About SUG tour"
+          title="Replay SUG intro"
+          onClick={revisitLanding}
+        >
+          <Ic n="info" s={17} />
+        </button>
       </div>
 
       <div style={{ marginBottom: 16, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", position: "relative", zIndex: 200 }}>
@@ -302,51 +373,79 @@ function StaffPage({ user, onLogin, toast }) {
           <p style={{ fontSize: 14 }}>Try clearing your search or department filter.</p>
         </div>
       ) : (
-        <div className="sug-deck-layout">
-          {/* Vertical Swipeable Carousel Deck */}
+        <div className="sug-fan-layout">
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {filtered[activeIdx] ? `${activeIdx + 1} of ${filtered.length}: ${filtered[activeIdx].name}, ${filtered[activeIdx].role || "SUG Representative"}` : ""}
+          </div>
+
+          {/* §7 Fanned Overlapping Stacked Card Deck ("SUG Cards" reference) */}
           <div
-            className="sug-deck-stage"
+            className="sug-fan-stage"
             tabIndex={0}
-            aria-label="Swipeable SUG representatives carousel"
+            aria-label={`SUG representatives card deck, ${activeIdx + 1} of ${filtered.length}`}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); stepTo(activeIdx + 1); }
-              if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); stepTo(activeIdx - 1); }
+              if (e.key === "ArrowRight") { e.preventDefault(); swipeNext(-1); }
+              if (e.key === "ArrowLeft") { e.preventDefault(); undoSwipe(); }
             }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            onWheel={onWheel}
           >
-            {filtered.map((s, idx) => {
-              const offset = idx - activeIdx;
-              if (Math.abs(offset) > 2) return null;
-              return renderCardSlot(s, offset);
+            {/* Floating status badges around the stack */}
+            <span className="sug-float-badge sug-float-badge--tl" aria-hidden="true">✨</span>
+            <span className="sug-float-badge sug-float-badge--tr" aria-hidden="true">🏛️</span>
+            <span className="sug-float-badge sug-float-badge--bl" aria-hidden="true">🔥</span>
+            <span className="sug-float-badge sug-float-badge--br" aria-hidden="true">👍</span>
+
+            {[2, 1, 0].map((depth) => {
+              const idx = (activeIdx + depth) % filtered.length;
+              if (depth > 0 && filtered.length <= depth) return null;
+              return renderCardSlot(filtered[idx], depth);
             })}
           </div>
 
-          {/* Right/Bottom Carousel Controls & Next-Card Preview Indicator */}
-          <div className="sug-deck-controls">
-            <button type="button" className="sug-nav-btn" onClick={() => stepTo(activeIdx - 1)} disabled={activeIdx === 0} aria-label="Previous SUG representative">
-              <Ic n="up" s={18} />
+          {/* Stack position, dots, Undo & Prev/Next controls */}
+          <div className="sug-fan-controls">
+            <button
+              type="button"
+              className="sug-fan-ctrl cn-press"
+              onClick={undoSwipe}
+              disabled={history.length === 0 && activeIdx === 0}
+              aria-label="Undo or previous representative"
+              title="Undo / Previous"
+            >
+              <Ic n="arrowL" s={17} />
+              <span>{history.length > 0 ? "Undo" : "Prev"}</span>
             </button>
-            <div className="sug-deck-dots" role="tablist" aria-label="SUG representatives">
-              {filtered.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === activeIdx}
-                  aria-label={s.name}
-                  className={i === activeIdx ? "on" : ""}
-                  onClick={() => stepTo(i)}
-                />
-              ))}
+
+            <div className="sug-fan-meta">
+              <div className="sug-deck-dots" role="tablist" aria-label="SUG representatives">
+                {filtered.slice(0, 10).map((s, i) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === activeIdx}
+                    aria-label={`${i + 1} of ${filtered.length}: ${s.name}`}
+                    className={i === activeIdx ? "on" : ""}
+                    onClick={() => stepTo(i, true)}
+                  />
+                ))}
+              </div>
+              <span className="sug-fan-count">{activeIdx + 1} of {filtered.length}</span>
             </div>
-            <button type="button" className="sug-nav-btn" onClick={() => stepTo(activeIdx + 1)} disabled={activeIdx >= filtered.length - 1} aria-label="Next SUG representative">
-              <Ic n="down" s={18} />
+
+            <button
+              type="button"
+              className="sug-fan-ctrl sug-fan-ctrl--pri cn-press"
+              onClick={() => swipeNext(-1)}
+              disabled={filtered.length <= 1}
+              aria-label="Next representative"
+            >
+              <span>Next</span>
+              <Ic n="arrow" s={17} c="#fff" />
             </button>
-            <span className="sug-deck-counter">{activeIdx + 1} / {filtered.length}</span>
           </div>
         </div>
       )}

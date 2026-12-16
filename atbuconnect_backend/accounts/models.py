@@ -92,6 +92,8 @@ class User(AbstractUser):
     email_verified = models.BooleanField(default=False)
     max_post_length = models.PositiveIntegerField(default=1000)
     hide_ads = models.BooleanField(default=False)
+    marketing_emails_opt_out = models.BooleanField(default=False)
+    promo_push_opt_out = models.BooleanField(default=False)
 
     # Preferences / identity providers
     class Language(models.TextChoices):
