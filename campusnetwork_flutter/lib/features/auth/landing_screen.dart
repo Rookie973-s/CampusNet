@@ -87,7 +87,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const BrandMark(size: 66),
+                      const BrandMark(size: 88),
                       const SizedBox(height: 12),
                       RichText(
                         text: TextSpan(

@@ -644,3 +644,86 @@ class SecurityAndPaymentsTests(TestCase):
         res_day2 = send_push_broadcast(bc_push2, now=lagos_14)
         self.assertEqual(res_day2["sent"], 0)
         self.assertEqual(res_day2["skipped"], 2)
+
+    def test_chunked_video_upload_range_stream_and_verified_pdf_class_rep_scope(self):
+        """Chunked >1 MB video saves cleanly without 500, streams 206 Range bytes,
+        verified students can upload PDFs, and Class Reps manage ONLY their level & department."""
+        import struct
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from library.models import AcademicDepartment, ClassRepresentative, Course, Document
+        from media_app.models import StoredMediaChunk, StoredMediaFile
+
+        # 1. Chunked > 1 MB video upload & HTTP 206 Partial Content Range streaming
+        self.user.is_verified_student = True
+        self.user.bio = "Computing student passionate about AI."
+        self.user.save(update_fields=["is_verified_student", "bio"])
+        self.client.force_authenticate(user=self.user)
+
+        ftyp = b"\x00\x00\x00\x14ftypisom\x00\x00\x02\x00isom"
+        mvhd = struct.pack(">I4sB3sIIII", 32, b"mvhd", 0, b"\x00\x00\x00", 0, 0, 1000, 12000)
+        moov = struct.pack(">I4s", 8 + len(mvhd), b"moov") + mvhd
+        mdat_payload = b"\xAB" * (1_200_000)  # > 1 MB forces StoredMediaChunk path
+        mdat = struct.pack(">I4s", 8 + len(mdat_payload), b"mdat") + mdat_payload
+        video_bytes = ftyp + moov + mdat
+        vid_file = SimpleUploadedFile("campus_clip.mp4", video_bytes, content_type="video/mp4")
+
+        r_vid = self.client.post("/api/questions/", {"body": "Campus video highlight", "video": vid_file}, format="multipart")
+        self.assertEqual(r_vid.status_code, 201, r_vid.content)
+        self.assertEqual(len(r_vid.data["media"]), 1)
+        media_url = r_vid.data["media"][0]["url"]
+        rel_path = media_url.split("/media/", 1)[1]
+        stored = StoredMediaFile.objects.get(name=rel_path)
+        self.assertTrue(stored.is_chunked)
+        self.assertGreaterEqual(StoredMediaChunk.objects.filter(media=stored).count(), 2)
+
+        # HTTP 206 Range request across chunk boundary
+        r_range = self.client.get(f"/media/{rel_path}", HTTP_RANGE="bytes=1048500-1048700")
+        self.assertEqual(r_range.status_code, 206)
+        self.assertEqual(r_range["Accept-Ranges"], "bytes")
+        body_slice = b"".join(r_range.streaming_content)
+        self.assertEqual(len(body_slice), 201)
+        self.assertEqual(body_slice, video_bytes[1048500:1048701])
+
+        # 2. Public profile returns bio and is_class_rep
+        from departments.models import Department
+        fac = Department.objects.create(name="Computing", university="atbu")
+        acad_cs = AcademicDepartment.objects.create(faculty=fac, name="Computer Science")
+        acad_phy = AcademicDepartment.objects.create(faculty=fac, name="Physics")
+        course_200_cs = Course.objects.create(academic_department=acad_cs, code="CSC 201", title="Algorithms", level=200)
+        course_300_cs = Course.objects.create(academic_department=acad_cs, code="CSC 301", title="OS", level=300)
+        course_200_phy = Course.objects.create(academic_department=acad_phy, code="PHY 201", title="Optics", level=200)
+
+        # Verified student (NOT a class rep) CAN upload a PDF
+        perm_res = self.client.get("/api/library/permissions/")
+        self.assertTrue(perm_res.data["can_upload"])
+        self.assertTrue(perm_res.data["is_global_uploader"])
+        self.assertFalse(perm_res.data["is_class_rep"])
+
+        min_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+        r_pdf = self.client.post(
+            "/api/library/documents/",
+            {"title": "Algorithms Notes", "course": course_200_cs.pk, "file": SimpleUploadedFile("alg.pdf", min_pdf, content_type="application/pdf")},
+            format="multipart",
+        )
+        self.assertEqual(r_pdf.status_code, 201, r_pdf.content)
+        doc_200_cs = Document.objects.get(pk=r_pdf.data["id"])
+        doc_300_cs = Document.objects.create(course=course_300_cs, title="OS Notes", uploaded_by=self.user, file=SimpleUploadedFile("os.pdf", min_pdf))
+        doc_200_phy = Document.objects.create(course=course_200_phy, title="Optics Notes", uploaded_by=self.user, file=SimpleUploadedFile("opt.pdf", min_pdf))
+
+        # Assign self.other as 200L Computer Science Class Rep
+        ClassRepresentative.objects.create(user=self.other, academic_department=acad_cs, level=200, active=True)
+        prof = self.client.get(f"/api/users/{self.other.pk}/")
+        self.assertTrue(prof.data["is_class_rep"])
+        prof_me = self.client.get(f"/api/users/{self.user.pk}/")
+        self.assertEqual(prof_me.data["bio"], "Computing student passionate about AI.")
+
+        # Class Rep CAN edit/delete PDFs in 200L Computer Science, but NOT 300L CS or 200L Physics
+        self.client.force_authenticate(user=self.other)
+        r_patch_ok = self.client.patch(f"/api/library/documents/{doc_200_cs.pk}/", {"title": "Algorithms Revised"}, format="json")
+        self.assertEqual(r_patch_ok.status_code, 200)
+        r_del_300 = self.client.delete(f"/api/library/documents/{doc_300_cs.pk}/")
+        self.assertEqual(r_del_300.status_code, 403)
+        r_del_phy = self.client.delete(f"/api/library/documents/{doc_200_phy.pk}/")
+        self.assertEqual(r_del_phy.status_code, 403)
+        r_del_ok = self.client.delete(f"/api/library/documents/{doc_200_cs.pk}/")
+        self.assertEqual(r_del_ok.status_code, 204)

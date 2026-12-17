@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Ic from '../Ic';
 import UserAvatar from '../ui/UserAvatar';
 import VerifiedBadge from '../ui/VerifiedBadge';
@@ -29,10 +30,10 @@ export default function AuthorPopover({ userId, username, anchor, viewer, onGues
 
   useEffect(() => {
     const out = (e) => { if (ref.current && !ref.current.contains(e.target) && !anchor?.contains?.(e.target)) onClose(); };
-    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); anchor?.focus?.(); } };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); anchor?.focus?.({ preventScroll: true }); } };
     document.addEventListener("pointerdown", out);
     document.addEventListener("keydown", esc);
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
   }, [onClose, anchor]);
 
@@ -72,7 +73,7 @@ export default function AuthorPopover({ userId, username, anchor, viewer, onGues
     finally { setListLoading(false); }
   };
 
-  return (
+  const content = (
     <>
       <div className="ap-backdrop" onClick={onClose} aria-hidden="true" />
       <div className={`ap${pos ? "" : " ap--center"}`} style={pos || undefined} ref={ref} role="dialog" aria-modal="false" aria-label={p ? t("profile.card", { name: p.name }) : t("profile.cardLoading")} tabIndex={-1}>
@@ -89,10 +90,15 @@ export default function AuthorPopover({ userId, username, anchor, viewer, onGues
               {p.name}
               {p.staff && <Ic n="shield" s={14} c="var(--accent)" />}
               {p.isVerifiedStudent && <VerifiedBadge size={15} />}
+              {p.isClassRep && <span title="Class Representative" style={{ display: "inline-flex", alignItems: "center" }}><Ic n="file" s={14} c="#10B981" stroke={2.4} /></span>}
             </h3>
             {p.username && <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--accent)", marginTop: 2 }}>@{p.username}</div>}
             <p className="ap-sub">{[p.title, p.dept].filter(Boolean).join(" · ") || "\u00A0"}</p>
-            {p.bio && <p className="ap-bio">{p.bio}</p>}
+            {p.bio && (
+              <p className="ap-bio" style={{ whiteSpace: "pre-line", padding: "8px 12px", borderRadius: 12, background: "var(--surfH)", color: "var(--txt)", fontSize: 13, lineHeight: 1.5, marginBottom: 12, textAlign: "left" }}>
+                {p.bio}
+              </p>
+            )}
 
             <dl className="ap-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
               <div>
@@ -156,4 +162,6 @@ export default function AuthorPopover({ userId, username, anchor, viewer, onGues
       </div>
     </>
   );
+
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }

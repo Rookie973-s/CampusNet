@@ -516,7 +516,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Class Representative Upload Access Notice (direct mailto redirect)
+          // Verified Student PDF Upload & Class Representative Moderation Notice
           LiquidTap(
             onTap: _emailClassRepSupport,
             child: Container(
@@ -524,12 +524,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               decoration: BoxDecoration(
                 color: cn.accentSoft,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cn.accent.withValues(alpha: 0.28)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.mail_outline_rounded, size: 18, color: cn.accent),
+                  const Icon(Icons.description_rounded, size: 18, color: Color(0xFF10B981)),
                   const SizedBox(width: 9),
                   Expanded(
                     child: RichText(
@@ -537,10 +536,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         style: TextStyle(fontSize: 12.2, height: 1.4, color: cn.textPrimary),
                         children: [
                           const TextSpan(
-                            text: 'Are you a Class Representative? ',
+                            text: 'All Verified Students can upload PDFs! ',
                             style: TextStyle(fontWeight: FontWeight.w800),
                           ),
-                          const TextSpan(text: 'Send a message with proof of your role to '),
+                          const TextSpan(text: 'Class Reps can email proof to '),
                           TextSpan(
                             text: 'campusnetworkcenet@gmail.com',
                             style: TextStyle(
@@ -549,7 +548,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               decoration: TextDecoration.underline,
                             ),
                           ),
-                          const TextSpan(text: ' to get PDF upload access.'),
+                          const TextSpan(text: ' for the green Class Rep badge & class moderation.'),
                         ],
                       ),
                     ),

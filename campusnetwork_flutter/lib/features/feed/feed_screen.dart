@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +13,10 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/university/university_provider.dart';
+import '../../core/widgets/living_controls.dart';
+import '../../core/widgets/morph_menu.dart';
 import '../../core/widgets/morphism_widgets.dart';
+import '../../core/widgets/post_media_gallery.dart';
 import '../../core/widgets/rich_mention_text.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
@@ -356,38 +358,13 @@ class FeedScreen extends ConsumerWidget {
                         value: feed.topic,
                         onChanged: (v) => ref.read(feedProvider.notifier).load(topic: v),
                       ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 54,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          clipBehavior: Clip.none,
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          itemCount: _kFeedFilters.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 10),
-                          itemBuilder: (_, i) {
-                            final f = _kFeedFilters[i];
-                            final active = feed.filter == f;
-                            return LiquidTap(
-                              onTap: () => ref.read(feedProvider.notifier).load(filter: f),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                alignment: Alignment.center,
-                                decoration: ClayDecorations.pill(context, active: active),
-                                child: Text(
-                                  f,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: active ? Colors.white : c.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      const SizedBox(height: 10),
+                      SoftSegmentedControl(
+                        options: _kFeedFilters,
+                        selected: feed.filter,
+                        onChanged: (f) => ref.read(feedProvider.notifier).load(filter: f),
                       ),
+                      const SizedBox(height: 6),
                       if (feed.loading)
                         const Padding(
                           padding: EdgeInsets.only(top: 10),
@@ -533,7 +510,6 @@ class PostTile extends ConsumerWidget {
     final isDark = context.isDark;
     final user = ref.watch(authProvider.select((s) => s.user));
     final depts = ref.watch(departmentsProvider).valueOrNull ?? const <DepartmentItem>[];
-    final firstImg = q.media.where((m) => m.kind == 'image' && m.url.isNotEmpty).firstOrNull?.url;
 
     // Faculty-colored subtle clay background ONLY when posted to a specific faculty (NOT General / All Faculties).
     // Strictly NO card border (keeps X-style edge-to-edge feed separation).
@@ -642,17 +618,24 @@ class PostTile extends ConsumerWidget {
                   avatarUrl: q.authorAvatarUrl,
                   verified: q.authorVerified,
                   staff: q.authorStaff,
+                  classRep: q.authorClassRep,
                   subtitle: '${q.dept} · ${q.time}',
                 ),
               ),
               if (!q.isCommunityPost)
-                LiquidTap(
-                  onTap: () => _openThreeDotMenu(context, ref),
-                  child: SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: Icon(Icons.more_horiz_rounded, size: 20, color: c.textSecondary),
-                  ),
+                Builder(
+                  builder: (btnCtx) {
+                    final moreKey = GlobalKey();
+                    return LiquidTap(
+                      onTap: () => _openThreeDotMenu(btnCtx, ref, moreKey),
+                      child: SizedBox(
+                        key: moreKey,
+                        width: 38,
+                        height: 38,
+                        child: Icon(Icons.more_horiz_rounded, size: 20, color: c.textSecondary),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -690,22 +673,15 @@ class PostTile extends ConsumerWidget {
                         .toList(),
                   ),
                 ],
-                if (firstImg != null) ...[
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: CachedNetworkImage(
-                      imageUrl: firstImg,
-                      width: double.infinity,
-                      height: 215,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
+
+          // Full multi-image collage (1-6 photos + swipe lightbox) & video attachment
+          if (q.media.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            PostMediaGallery(media: q.media, compact: true),
+          ],
 
           // Inline Interactive Poll
           if (q.pollOptions.isNotEmpty) ...[
@@ -921,7 +897,7 @@ class PostTile extends ConsumerWidget {
     );
   }
 
-  void _openThreeDotMenu(BuildContext context, WidgetRef ref) {
+  void _openThreeDotMenu(BuildContext context, WidgetRef ref, GlobalKey triggerKey) {
     final c = context.cn;
     final currentUser = ref.read(authProvider).user;
     // STRICT: ONLY the post's own author (if verified student or verified SUG) or OG admin can edit
@@ -931,77 +907,65 @@ class PostTile extends ConsumerWidget {
                 (currentUser?.isVerifiedStudent ?? false) ||
                 (currentUser?.isVerifiedStaff ?? false)));
 
-    AppBottomSheet.show(
-      context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 38, height: 4, decoration: BoxDecoration(color: c.divider, borderRadius: BorderRadius.circular(99))),
-              const SizedBox(height: 10),
-              if (canEdit)
-                ListTile(
-                  leading: Icon(Icons.edit_outlined, color: c.success),
-                  title: Text('Edit Post', style: TextStyle(fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  subtitle: Text('Verified Student & SUG benefit', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                  onTap: () {
-                    Navigator.of(ctx, rootNavigator: true).pop();
-                    _openEditModal(context, ref);
-                  },
-                ),
-              if (isAuthor)
-                ListTile(
-                  leading: Icon(Icons.bar_chart_rounded, color: c.accent),
-                  title: Text('Post Analytics & Liked By', style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-                  onTap: () {
-                    Navigator.of(ctx, rootNavigator: true).pop();
-                    _showAnalyticsModal(context, ref);
-                  },
-                ),
-              ListTile(
-                leading: Icon(Icons.link_rounded, color: c.textSecondary),
-                title: Text('Copy Link', style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-                onTap: () {
-                  Navigator.of(ctx, rootNavigator: true).pop();
-                  Clipboard.setData(ClipboardData(text: '$kWebOrigin/q/${q.publicId}'));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copied!')));
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.visibility_off_outlined, color: c.textSecondary),
-                title: Text('See less of this', style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-                onTap: () {
-                  Navigator.of(ctx, rootNavigator: true).pop();
-                  ref.read(feedProvider.notifier).hidePost(q.id);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("We'll show you less like this.")));
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.flag_outlined, color: c.danger),
-                title: Text('Report Post', style: TextStyle(color: c.danger, fontWeight: FontWeight.w700)),
-                onTap: () async {
-                  Navigator.of(ctx, rootNavigator: true).pop();
-                  await ref.read(feedProvider.notifier).reportPost(q.id, 'Reported by mobile user');
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted to moderators.')));
-                  }
-                },
-              ),
-              if (q.canDelete || (currentUser?.isOgAdmin ?? false))
-                ListTile(
-                  leading: Icon(Icons.delete_outline_rounded, color: c.danger),
-                  title: Text('Delete Post', style: TextStyle(color: c.danger, fontWeight: FontWeight.w800)),
-                  onTap: () async {
-                    Navigator.of(ctx, rootNavigator: true).pop();
-                    await ref.read(feedProvider.notifier).deletePost(q.id);
-                  },
-                ),
-            ],
+    showMorphMenu(
+      context: context,
+      triggerKey: triggerKey,
+      menuWidth: 232,
+      triggerRadius: 20,
+      panelRadius: 24,
+      items: [
+        if (canEdit)
+          MorphMenuItem(
+            label: 'Edit Post',
+            subtitle: 'Verified Student & SUG benefit',
+            icon: Icons.edit_outlined,
+            iconColor: c.success,
+            onTap: () => _openEditModal(context, ref),
           ),
+        if (isAuthor)
+          MorphMenuItem(
+            label: 'Post Analytics & Liked By',
+            icon: Icons.bar_chart_rounded,
+            iconColor: c.accent,
+            onTap: () => _showAnalyticsModal(context, ref),
+          ),
+        MorphMenuItem(
+          label: 'Copy Link',
+          icon: Icons.link_rounded,
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: '$kWebOrigin/q/${q.publicId}'));
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copied!')));
+          },
         ),
-      ),
+        MorphMenuItem(
+          label: 'See less of this',
+          icon: Icons.visibility_off_outlined,
+          onTap: () {
+            ref.read(feedProvider.notifier).hidePost(q.id);
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("We'll show you less like this.")));
+          },
+        ),
+        MorphMenuItem(
+          label: 'Report Post',
+          icon: Icons.flag_outlined,
+          destructive: true,
+          onTap: () async {
+            await ref.read(feedProvider.notifier).reportPost(q.id, 'Reported by mobile user');
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted to moderators.')));
+            }
+          },
+        ),
+        if (q.canDelete || (currentUser?.isOgAdmin ?? false))
+          MorphMenuItem(
+            label: 'Delete Post',
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            onTap: () async {
+              await ref.read(feedProvider.notifier).deletePost(q.id);
+            },
+          ),
+      ],
     );
   }
 

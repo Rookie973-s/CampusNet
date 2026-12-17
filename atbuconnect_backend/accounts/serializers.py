@@ -41,6 +41,14 @@ def normalize_phone(value: str) -> str:
     return f"{lead}{digits}" if digits else ""
 
 
+def _is_active_class_rep(obj) -> bool:
+    try:
+        rep = getattr(obj, "class_rep", None)
+        return bool(rep and getattr(rep, "active", False))
+    except Exception:
+        return False
+
+
 class UserPublicSerializer(serializers.ModelSerializer):
     """Lightweight representation embedded on questions, comments, mentions, search, and chat."""
 
@@ -50,17 +58,21 @@ class UserPublicSerializer(serializers.ModelSerializer):
     avatar_url = serializers.SerializerMethodField()
     staff = serializers.BooleanField(source="is_verified_staff", read_only=True)
     is_verified_student = serializers.BooleanField(read_only=True)
+    is_class_rep = serializers.SerializerMethodField()
     dept = serializers.CharField(source="department.name", read_only=True, default=None)
 
     class Meta:
         model = User
         fields = [
             "id", "username", "name", "av", "bg", "avatar_url",
-            "staff", "is_verified_student", "dept", "university",
+            "staff", "is_verified_student", "is_class_rep", "dept", "university",
         ]
 
     def get_avatar_url(self, obj):
         return _abs_url(self.context.get("request"), obj.profile_picture)
+
+    def get_is_class_rep(self, obj):
+        return _is_active_class_rep(obj)
 
 
 class SUGRatingSerializer(serializers.ModelSerializer):
@@ -127,6 +139,7 @@ class MeSerializer(serializers.ModelSerializer):
     following = serializers.SerializerMethodField()
     has_usable_password = serializers.SerializerMethodField()
     is_og_admin = serializers.SerializerMethodField()
+    is_class_rep = serializers.SerializerMethodField()
     entitlements = serializers.SerializerMethodField()
     can_change_username = serializers.SerializerMethodField()
     next_username_change_at = serializers.SerializerMethodField()
@@ -139,7 +152,7 @@ class MeSerializer(serializers.ModelSerializer):
             "id", "username", "email", "first_name", "last_name", "name",
             "av", "bg", "avatar_url", "role", "university", "is_og_admin", "phone", "phone_number", "bio", "dept",
             "matric_number", "level", "staff_id", "title", "is_verified_staff",
-            "is_verified_student", "email_verified", "hide_ads", "marketing_emails_opt_out", "promo_push_opt_out",
+            "is_verified_student", "is_class_rep", "email_verified", "hide_ads", "marketing_emails_opt_out", "promo_push_opt_out",
             "has_usable_password",
             "username_changed_at", "can_change_username", "next_username_change_at",
             "entitlements", "questions", "answers", "followers", "following",
@@ -153,6 +166,9 @@ class MeSerializer(serializers.ModelSerializer):
     def get_avatar_url(self, obj):
         return _abs_url(self.context.get("request"), obj.profile_picture)
 
+    def get_is_class_rep(self, obj):
+        return _is_active_class_rep(obj)
+
     def get_followers(self, obj):
         return obj.followers_set.count()
 
@@ -165,6 +181,9 @@ class MeSerializer(serializers.ModelSerializer):
     def get_is_og_admin(self, obj):
         from .entitlements import is_og_admin
         return is_og_admin(obj)
+
+    def get_is_class_rep(self, obj):
+        return _is_active_class_rep(obj)
 
     def get_entitlements(self, obj):
         return get_entitlements(obj)
@@ -245,6 +264,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
     dept = serializers.CharField(source="department.name", read_only=True, default=None)
     staff = serializers.BooleanField(source="is_verified_staff", read_only=True)
     is_verified_student = serializers.BooleanField(read_only=True)
+    is_class_rep = serializers.SerializerMethodField()
     title = serializers.CharField(read_only=True)
     questions = serializers.IntegerField(source="questions_count", read_only=True)
     answers = serializers.IntegerField(source="answers_count", read_only=True)
@@ -259,13 +279,16 @@ class PublicProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "username", "name", "av", "bg", "avatar_url", "dept", "university", "staff",
-            "is_verified_student", "title", "bio", "questions", "answers",
+            "is_verified_student", "is_class_rep", "title", "bio", "questions", "answers",
             "followers", "following", "is_following", "is_me",
             "sug_rating", "sug_ratings_count",
         ]
 
     def get_avatar_url(self, obj):
         return _abs_url(self.context.get("request"), obj.profile_picture)
+
+    def get_is_class_rep(self, obj):
+        return _is_active_class_rep(obj)
 
     def get_followers(self, obj):
         return obj.followers_set.count()

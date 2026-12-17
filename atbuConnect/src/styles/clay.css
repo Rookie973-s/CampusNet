@@ -36,13 +36,15 @@
 .tn-btn--ghost{color:#E8EEFA;background:rgba(255,255,255,.07);border:1px solid rgba(160,190,255,.22);box-shadow:none}
 .tn-btn--join{background:linear-gradient(135deg,#60A5FA,#2563EB);color:#000B18}
 .tn-burger{display:none}
+.tn-burger-avatar{display:none}
 .tn-search{position:relative;width:min(240px,22vw)}
 .tn-avatar-badge{display:none}
 .ud-item--mob-notif{display:none}
 @media(max-width:899px){
-  .tn{padding:0 12px;gap:6px;height:60px}.tn--hero{height:66px}
+  .tn{padding:0 12px;gap:6px;height:62px}.tn--hero{height:68px}
   .tn-links{display:none}
   .tn-auth--desktop{display:none}
+  .tn-desktop-user-pop{display:none !important}
   .tn-auth--mobile{display:flex;gap:5px;margin-left:4px}
   .tn-mob-auth{height:34px;padding:0 11px;font-size:12px;white-space:nowrap}
   .tn-actions{flex:1;justify-content:flex-end;gap:6px}
@@ -52,6 +54,7 @@
   .tn-avatar-badge{display:block !important}
   .ud-item--mob-notif{display:flex !important}
   .tn-burger{display:flex}
+  .tn-burger-avatar{display:flex !important}
   .tn-brand-text{display:none}
   .tn-ib,.tn-avatar{width:40px;height:40px;flex-shrink:0}
 }
@@ -160,7 +163,7 @@
 .lp-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,20,.38),rgba(6,10,20,.78))}
 .lp-photo::before{content:"";position:absolute;left:-10%;right:-10%;bottom:-32px;height:56px;background:var(--surf);border-radius:50% 50% 0 0/100% 100% 0 0;z-index:2}
 .lp-brand{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:12px 16px 28px}
-.lp-logo{width:84px;height:84px;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
+.lp-logo{width:98px;height:98px;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
 .lp-logo svg{display:block}
 .lp-name{font-family:var(--font-display);font-weight:800;letter-spacing:.5px;font-size:21px}
 .lp-name b{color:#7DB4FF}

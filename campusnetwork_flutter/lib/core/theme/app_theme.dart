@@ -343,7 +343,12 @@ class AppTheme {
         scrolledUnderElevation: 0,
         foregroundColor: c.textPrimary,
       ),
-      dividerColor: c.divider,
+      dividerColor: c.divider.withValues(alpha: 0.45),
+      dividerTheme: DividerThemeData(
+        color: c.divider.withValues(alpha: 0.35),
+        thickness: 0.8,
+        space: 1,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: brightness == Brightness.dark ? c.surfaceElevated : Colors.white,
@@ -351,38 +356,29 @@ class AppTheme {
         labelStyle: TextStyle(color: c.textSecondary, fontWeight: FontWeight.w700, fontSize: 13.5),
         hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.78), fontWeight: FontWeight.w500),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(
-            color: brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.10) : c.divider,
-            width: 1.25,
-          ),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: c.accent.withValues(alpha: 0.78), width: 1.6),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: c.accent.withValues(alpha: 0.52), width: 1.35),
         ),
       ),
       cardTheme: CardThemeData(
         color: c.surface,
-        elevation: 6,
-        shadowColor: brightness == Brightness.dark ? Colors.black87 : const Color(0xFF1E293B).withValues(alpha: 0.14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        elevation: 4,
+        shadowColor: brightness == Brightness.dark ? Colors.black87 : const Color(0xFF1E293B).withValues(alpha: 0.10),
+        shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(34)),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: c.surface,
+        backgroundColor: c.surfaceElevated.withValues(alpha: 0.95),
         elevation: 16,
         shadowColor: Colors.black54,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(
-            color: brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.12) : Colors.white,
-            width: 1.3,
-          ),
-        ),
+        shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(40)),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) => Colors.white),
@@ -399,25 +395,19 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: c.surface,
         selectedColor: c.accentSoft,
-        elevation: 3,
+        elevation: 2,
         pressElevation: 1,
-        shadowColor: brightness == Brightness.dark ? Colors.black54 : const Color(0xFF1E293B).withValues(alpha: 0.12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-          side: BorderSide(color: brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.08) : Colors.white),
-        ),
+        shadowColor: brightness == Brightness.dark ? Colors.black54 : const Color(0xFF1E293B).withValues(alpha: 0.10),
+        shape: const StadiumBorder(),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: c.accent,
           foregroundColor: Colors.white,
-          elevation: 6,
-          shadowColor: c.accent.withValues(alpha: 0.45),
+          elevation: 5,
+          shadowColor: c.accent.withValues(alpha: 0.40),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.26), width: 1.1),
-          ),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
         ),
       ),
@@ -425,14 +415,11 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           backgroundColor: c.surface,
           foregroundColor: c.textPrimary,
-          elevation: 3,
-          shadowColor: brightness == Brightness.dark ? Colors.black54 : const Color(0xFF1E293B).withValues(alpha: 0.10),
-          side: BorderSide(
-            color: brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.12) : Colors.white,
-            width: 1.2,
-          ),
+          elevation: 2,
+          shadowColor: brightness == Brightness.dark ? Colors.black54 : const Color(0xFF1E293B).withValues(alpha: 0.09),
+          side: BorderSide.none,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),

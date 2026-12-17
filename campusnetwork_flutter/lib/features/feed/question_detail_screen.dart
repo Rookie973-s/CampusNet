@@ -10,6 +10,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/widgets/morphism_widgets.dart';
+import '../../core/widgets/post_media_gallery.dart';
 import '../../core/widgets/rich_mention_text.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
@@ -248,6 +249,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     avatarUrl: q.authorAvatarUrl,
                     verified: q.authorVerified,
                     staff: q.authorStaff,
+                    classRep: q.authorClassRep,
                     subtitle: '${q.dept} · ${q.time}',
                   ),
                   const SizedBox(height: 10),
@@ -255,6 +257,10 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                   if (q.body.isNotEmpty && q.body != q.title) ...[
                     const SizedBox(height: 6),
                     RichMentionText(q.body, style: TextStyle(fontSize: 14.5, height: 1.5, color: c.textPrimary)),
+                  ],
+                  if (q.media.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    PostMediaGallery(media: q.media),
                   ],
                   const SizedBox(height: 14),
                   Divider(color: c.divider, height: 1),
@@ -411,7 +417,7 @@ class _ThreadedCommentNode extends StatelessWidget {
       }
     }
 
-    walk(parent, showReplyingTo: false);
+    walk(parent, showReplyingTo: true);
     return out;
   }
 
@@ -571,16 +577,21 @@ class _CommentRow extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            BadgeRow(verified: u['is_verified_student'] == true, staff: u['staff'] == true, size: 13),
+                            BadgeRow(
+                              verified: u['is_verified_student'] == true,
+                              staff: u['staff'] == true,
+                              classRep: u['is_class_rep'] == true,
+                              size: 13,
+                            ),
                             const SizedBox(width: 6),
                             Text((raw['time'] ?? '').toString(), style: TextStyle(color: c.textSecondary, fontSize: 11)),
                           ],
                         ),
                         if (replyingTo != null) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           RichMentionText(
                             'Replying to @$replyingTo',
-                            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: c.accent, fontSize: 12, fontWeight: FontWeight.w700),
                           ),
                         ],
                         const SizedBox(height: 5),

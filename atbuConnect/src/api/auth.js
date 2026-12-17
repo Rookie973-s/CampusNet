@@ -27,6 +27,7 @@ export function flattenMe(u) {
     title: u.title,
     isVerifiedStaff: !!u.is_verified_staff,
     isVerifiedStudent: !!u.is_verified_student,
+    isClassRep: !!u.is_class_rep,
     isOgAdmin: !!u.is_og_admin || (u.email || "").trim().toLowerCase() === "rookiepondeck@gmail.com",
     emailVerified: !!u.email_verified,
     hideAds: !!u.hide_ads,

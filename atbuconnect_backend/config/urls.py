@@ -7,7 +7,7 @@ urls.py which is included here.
 
 from django.conf import settings
 from django.contrib import admin
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 
@@ -15,20 +15,88 @@ from config import seo as seo_views
 from departments.admin_tenancy import switch_admin_campus_view
 
 
-def cached_media_serve(request, path, document_root=None, show_indexes=False):
-    """Serve public media from PostgreSQL (`StoredMediaFile`) with disk fallback.
+def _parse_range_header(header: str, total_size: int):
+    if not header or not header.startswith("bytes=") or total_size <= 0:
+        return None
+    spec = header[6:].split(",", 1)[0].strip()
+    if "-" not in spec:
+        return None
+    start_s, end_s = spec.split("-", 1)
+    try:
+        if start_s == "":
+            length = int(end_s)
+            start = max(0, total_size - length)
+            end = total_size - 1
+        else:
+            start = int(start_s)
+            end = int(end_s) if end_s else total_size - 1
+    except ValueError:
+        return None
+    if start < 0 or start >= total_size or end < start:
+        return None
+    return start, min(end, total_size - 1)
 
-    Guarantees uploaded avatars, post images, community covers & ad creatives stay
-    100% synced across Android, iOS & Website regardless of host disk volatility.
+
+def _iter_stored_media_range(blob, start: int, end: int):
+    if not blob.is_chunked:
+        raw = bytes(blob.data)
+        yield raw[start:end + 1]
+        return
+    from media_app.models import StoredMediaChunk
+    from media_app.storage import CHUNK_SIZE
+
+    first_idx = start // CHUNK_SIZE
+    last_idx = end // CHUNK_SIZE
+    qs = StoredMediaChunk.objects.filter(
+        media=blob, index__gte=first_idx, index__lte=last_idx
+    ).order_by("index")
+    for ch in qs.iterator(chunk_size=4):
+        chunk_start = ch.index * CHUNK_SIZE
+        raw = bytes(ch.data)
+        slice_start = max(0, start - chunk_start)
+        slice_end = min(len(raw), (end - chunk_start) + 1)
+        if slice_start < slice_end:
+            yield raw[slice_start:slice_end]
+
+
+def cached_media_serve(request, path, document_root=None, show_indexes=False):
+    """Serve public media from PostgreSQL (`StoredMediaFile` + `StoredMediaChunk`) with disk fallback.
+
+    Supports HTTP 206 Partial Content Range streaming so iOS Safari, Android Chrome & Flutter
+    video players scrub and play uploaded MP4/MOV clips smoothly without loading full videos in RAM.
     """
     clean = str(path or "").replace("\\", "/").lstrip("/")
     if clean:
         from media_app.models import StoredMediaFile
-        blob = StoredMediaFile.objects.filter(name=clean, is_private=False).first()
+        blob = StoredMediaFile.objects.filter(name=clean, is_private=False).defer("data").first()
         if blob is not None:
-            raw = bytes(blob.data)
-            resp = HttpResponse(raw, content_type=blob.content_type or "application/octet-stream")
-            resp["Content-Length"] = str(len(raw))
+            if not blob.is_chunked:
+                blob = StoredMediaFile.objects.filter(pk=blob.pk).first()
+            total = blob.size if blob.is_chunked else len(bytes(blob.data))
+            ctype = blob.content_type or "application/octet-stream"
+            byte_range = _parse_range_header(request.META.get("HTTP_RANGE", ""), total)
+            if byte_range is not None:
+                start, end = byte_range
+                length = (end - start) + 1
+                resp = StreamingHttpResponse(
+                    _iter_stored_media_range(blob, start, end),
+                    status=206,
+                    content_type=ctype,
+                )
+                resp["Content-Range"] = f"bytes {start}-{end}/{total}"
+                resp["Content-Length"] = str(length)
+            elif blob.is_chunked:
+                resp = StreamingHttpResponse(
+                    _iter_stored_media_range(blob, 0, max(0, total - 1)),
+                    status=200,
+                    content_type=ctype,
+                )
+                resp["Content-Length"] = str(total)
+            else:
+                raw = bytes(blob.data)
+                resp = HttpResponse(raw, content_type=ctype)
+                resp["Content-Length"] = str(len(raw))
+            resp["Accept-Ranges"] = "bytes"
             resp["Cache-Control"] = "public, max-age=31536000, immutable"
             resp["X-Content-Type-Options"] = "nosniff"
             return resp

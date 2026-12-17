@@ -11,6 +11,7 @@ export function flattenProfile(p) {
     dept: p.dept,
     staff: !!p.staff,
     isVerifiedStudent: !!p.is_verified_student,
+    isClassRep: !!p.is_class_rep,
     title: p.title || "",
     bio: p.bio || "",
     questions: p.questions || 0,
@@ -44,6 +45,7 @@ export async function searchUsers(query) {
     avatarUrl: u.avatar_url || null,
     staff: !!u.staff,
     isVerifiedStudent: !!u.is_verified_student,
+    isClassRep: !!u.is_class_rep,
     dept: u.dept || null,
   }));
 }

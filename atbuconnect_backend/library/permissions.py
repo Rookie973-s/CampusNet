@@ -1,6 +1,6 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
-from accounts.entitlements import is_og_admin
+from accounts.entitlements import is_og_admin, is_verified_student
 
 from . import conf
 from .models import ClassRepresentative
@@ -22,16 +22,34 @@ def is_admin(user):
     )
 
 
+def _is_verified_uploader(user) -> bool:
+    """Verified students, verified SUG reps, admins, and OG admin can upload PDFs."""
+    if not (user and user.is_authenticated and user.is_active):
+        return False
+    return bool(
+        is_og_admin(user)
+        or is_admin(user)
+        or is_verified_student(user)
+        or getattr(user, "is_verified_staff", False)
+    )
+
+
 def can_upload(user) -> bool:
-    if is_og_admin(user):
+    """All signed-in Verified Students (plus verified SUG, Class Reps, and Admins) can upload PDFs."""
+    if _is_verified_uploader(user):
         return True
     return get_rep(user) is not None
 
 
 def can_upload_to_course(user, course) -> bool:
-    """OG admin may upload to any course across all campuses; class reps only to their own class."""
-    if is_og_admin(user):
+    """Verified students/SUG/admins may upload to any course in their campus;
+    non-verified class reps are scoped to their assigned level & department."""
+    if is_og_admin(user) or is_admin(user):
         return True
+    if _is_verified_uploader(user):
+        course_uni = getattr(course.academic_department.faculty, "university", None)
+        user_uni = getattr(user, "university", None)
+        return not (course_uni and user_uni and course_uni != user_uni)
     rep = get_rep(user)
     return bool(
         rep and course.level == rep.level and course.academic_department_id == rep.academic_department_id
@@ -39,11 +57,20 @@ def can_upload_to_course(user, course) -> bool:
 
 
 def can_manage(user, document) -> bool:
-    if not (user and user.is_authenticated):
+    """Admins manage any PDF; Class Reps can modify/delete ANY PDF strictly inside their
+    assigned level & department; uploaders can manage their own uploaded PDFs."""
+    if not (user and user.is_authenticated and user.is_active):
         return False
     if is_admin(user):
         return True
-    return document.uploaded_by_id == user.id and can_upload_to_course(user, document.course)
+    rep = get_rep(user)
+    if (
+        rep
+        and document.course.level == rep.level
+        and document.course.academic_department_id == rep.academic_department_id
+    ):
+        return True
+    return document.uploaded_by_id == user.id
 
 
 class LibraryPermission(BasePermission):

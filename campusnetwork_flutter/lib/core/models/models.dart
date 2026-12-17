@@ -15,6 +15,7 @@ class CNUser {
     this.dept,
     this.isVerifiedStudent = false,
     this.isVerifiedStaff = false,
+    this.isClassRep = false,
     this.emailVerified = false,
     this.followersCount = 0,
     this.followingCount = 0,
@@ -40,6 +41,7 @@ class CNUser {
   final String? dept;
   final bool isVerifiedStudent;
   final bool isVerifiedStaff;
+  final bool isClassRep;
   final bool emailVerified;
   final int followersCount;
   final int followingCount;
@@ -70,6 +72,7 @@ class CNUser {
       dept: j['dept'] is Map ? j['dept']['name']?.toString() : j['dept']?.toString(),
       isVerifiedStudent: j['is_verified_student'] == true,
       isVerifiedStaff: j['is_verified_staff'] == true || j['staff'] == true,
+      isClassRep: j['is_class_rep'] == true,
       emailVerified: j['email_verified'] == true,
       followersCount: (j['followers_count'] ?? j['followers'] as num?)?.toInt() ?? 0,
       followingCount: (j['following_count'] ?? j['following'] as num?)?.toInt() ?? 0,
@@ -161,6 +164,7 @@ class QuestionItem {
     this.authorAvatarUrl,
     this.authorStaff = false,
     this.authorVerified = false,
+    this.authorClassRep = false,
     required this.dept,
     this.deptColor,
     required this.time,
@@ -202,6 +206,7 @@ class QuestionItem {
   final String? authorAvatarUrl;
   final bool authorStaff;
   final bool authorVerified;
+  final bool authorClassRep;
   final String dept;
   final String? deptColor;
   final String time;
@@ -256,6 +261,7 @@ class QuestionItem {
         authorAvatarUrl: authorAvatarUrl,
         authorStaff: authorStaff,
         authorVerified: authorVerified,
+        authorClassRep: authorClassRep,
         dept: dept,
         deptColor: deptColor,
         time: time,
@@ -300,6 +306,7 @@ class QuestionItem {
       authorAvatarUrl: normalizeMediaUrl(u['avatar_url']?.toString()),
       authorStaff: u['staff'] == true,
       authorVerified: u['is_verified_student'] == true,
+      authorClassRep: u['is_class_rep'] == true,
       dept: (j['dept'] ?? u['dept'] ?? 'General').toString(),
       deptColor: j['dept_color']?.toString(),
       time: (j['time'] ?? '').toString(),

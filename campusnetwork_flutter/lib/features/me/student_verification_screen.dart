@@ -218,6 +218,7 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
             'Submit your student documents first — no upfront payment. Once approved, we notify you in-app & by email to complete the ₦1,500 Paystack fee and activate your badge.',
         highlights: const [
           (Icons.verified_rounded, 'Official green Verified Student badge across Feeds & Comments'),
+          (Icons.description_rounded, 'Upload & share course PDFs directly in the Campus Library'),
           (Icons.photo_library_outlined, 'Upload up to 6 photos, short videos & 1,200-word posts'),
           (Icons.lock_outline_rounded, 'Private ID & face liveness review compliant with NDPA'),
           (Icons.payment_rounded, 'Pay ₦1,500 only AFTER your documents are approved'),

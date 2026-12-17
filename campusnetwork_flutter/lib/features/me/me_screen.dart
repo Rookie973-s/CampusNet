@@ -192,6 +192,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                               BadgeRow(
                                 isVerifiedStudent: u['is_verified_student'] == true,
                                 isVerifiedStaff: u['is_verified_staff'] == true,
+                                isClassRep: u['is_class_rep'] == true,
                                 size: 14,
                               ),
                             ],
@@ -298,11 +299,12 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: cn.textPrimary),
                                 ),
                               ),
-                              if (user.isVerifiedStudent || user.isVerifiedStaff) ...[
+                              if (user.isVerifiedStudent || user.isVerifiedStaff || user.isClassRep) ...[
                                 const SizedBox(width: 5),
                                 BadgeRow(
                                   isVerifiedStudent: user.isVerifiedStudent,
                                   isVerifiedStaff: user.isVerifiedStaff,
+                                  isClassRep: user.isClassRep,
                                   size: 16,
                                 ),
                               ],

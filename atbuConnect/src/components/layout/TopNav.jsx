@@ -70,7 +70,7 @@ export default function TopNav({
     <header className={`tn tn--${variant}${variant === "bar" && hidden ? " tn--hidden" : ""}`} ref={wrap}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
         <button type="button" className="tn-brand" onClick={() => onNav("home")} aria-label={`CampusNetwork (${uni.shortName}) — home`}>
-          <BrandMark size={38} />
+          <BrandMark size={44} />
           <span className="tn-brand-text">Campus<b>Network</b></span>
         </button>
         <button
@@ -135,7 +135,7 @@ export default function TopNav({
           )}
 
           {user && (
-            <div className="tn-pop">
+            <div className="tn-pop tn-desktop-user-pop">
               <button
                 ref={avatarTriggerRef}
                 type="button"
@@ -172,9 +172,29 @@ export default function TopNav({
             </div>
           )}
 
-          <button type="button" className="tn-ib tn-burger" onClick={onToggleDrawer}
-            aria-label={drawerOpen ? t("nav.closeMenu") : t("nav.openMenu")} aria-expanded={!!drawerOpen}>
-            <HamburgerIcon open={drawerOpen} />
+          {/* Mobile/Tablet menu trigger: Avatar replaces old hamburger icon with liquid morph feel */}
+          <button
+            type="button"
+            className={`tn-avatar tn-avatar--liquid tn-burger-avatar${drawerOpen ? " is-open" : ""}`}
+            onClick={onToggleDrawer}
+            aria-label={drawerOpen ? t("nav.closeMenu") : t("nav.openMenu")}
+            aria-expanded={!!drawerOpen}
+            style={{ padding: 0, overflow: "visible", position: "relative", alignItems: "center", justifyContent: "center" }}
+          >
+            <span className="tn-morph-slot">
+              {drawerOpen ? (
+                <span className="tn-morphed-circle">
+                  <Ic n="x" s={18} c="#ffffff" stroke={2.4} />
+                </span>
+              ) : user ? (
+                <UserAvatar src={user.avatarUrl} av={user.av || (user.name || "?")[0]} bg={user.bg} size={40} border="none" />
+              ) : (
+                <span className="tn-morphed-circle" style={{ background: "rgba(255,255,255,0.14)" }}>
+                  <Ic n="user" s={19} c="#ffffff" />
+                </span>
+              )}
+            </span>
+            {user && unread > 0 && <span className="tn-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
           </button>
         </div>
       </div>

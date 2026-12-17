@@ -52,14 +52,20 @@ class MediaComment(models.Model):
 
 class StoredMediaFile(models.Model):
     """Database-backed persistent media blob so uploaded avatars, post photos,
-    community covers, ad creatives, and private PDFs stay 100% synced across
-    all devices, platforms, workers, and Render restarts without ephemeral disk loss."""
+    community covers, ad creatives, videos, and private PDFs stay 100% synced across
+    all devices, platforms, workers, and Render restarts without ephemeral disk loss.
+
+    Files <= 1 MB live inline in `data`. Larger files (videos, big PDFs) are stored
+    in 1 MB `StoredMediaChunk` rows (`is_chunked=True`) to avoid Render RAM spikes,
+    PostgreSQL/MySQL packet limits, and enable HTTP 206 Range streaming.
+    """
 
     name = models.CharField(max_length=255, unique=True, db_index=True)
     content_type = models.CharField(max_length=120, default="application/octet-stream")
-    data = models.BinaryField()
+    data = models.BinaryField(default=b"")
     size = models.PositiveIntegerField(default=0)
     is_private = models.BooleanField(default=False, db_index=True)
+    is_chunked = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -67,3 +73,18 @@ class StoredMediaFile(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.size} bytes)"
+
+
+class StoredMediaChunk(models.Model):
+    """1 MB binary chunk belonging to a large `StoredMediaFile` (videos, large PDFs)."""
+
+    media = models.ForeignKey(StoredMediaFile, on_delete=models.CASCADE, related_name="chunks")
+    index = models.PositiveIntegerField()
+    data = models.BinaryField()
+
+    class Meta:
+        ordering = ["index"]
+        unique_together = ("media", "index")
+
+    def __str__(self):
+        return f"{self.media_id}#{self.index} ({len(self.data)} bytes)"

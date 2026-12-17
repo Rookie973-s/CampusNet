@@ -17,14 +17,14 @@ class CourseSerializer(serializers.ModelSerializer):
         fields = ["id", "code", "title", "level", "faculty", "faculty_name", "department", "department_name"]
 
     def validate(self, attrs):
-        from accounts.entitlements import is_og_admin
+        from .permissions import _is_verified_uploader, is_admin
         request = self.context["request"]
-        if is_og_admin(request.user):
+        if is_admin(request.user) or _is_verified_uploader(request.user):
             return attrs
         rep = get_rep(request.user)
         dept, level = attrs.get("academic_department"), attrs.get("level")
         if not rep or dept.pk != rep.academic_department_id or level != rep.level:
-            raise serializers.ValidationError("You can only add courses for your own class.")
+            raise serializers.ValidationError("Only verified students or class representatives can add courses.")
         return attrs
 
 
@@ -72,7 +72,7 @@ class DocumentSerializer(serializers.ModelSerializer):
     def validate_course(self, course):
         request = self.context["request"]
         if self.instance is None and not can_upload_to_course(request.user, course):
-            raise serializers.ValidationError("You can only upload to courses of your own class.")
+            raise serializers.ValidationError("Only verified students (or class representatives for this class) can upload PDFs here.")
         return course
 
     def create(self, validated):

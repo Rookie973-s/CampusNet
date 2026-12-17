@@ -60,12 +60,6 @@ class ClayDecorations {
         colors: [topColor, base, bottomColor],
       ),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.white.withValues(alpha: 0.94),
-        width: 1.35,
-      ),
       boxShadow: [
         // Deep ambient cushion shadow (soft 3D lift)
         BoxShadow(
@@ -114,12 +108,6 @@ class ClayDecorations {
             : [Color.lerp(base, const Color(0xFFCBD5E1), 0.24)!, base, Colors.white.withValues(alpha: 0.85)],
       ),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: isDark
-            ? Colors.black.withValues(alpha: 0.45)
-            : const Color(0xFF94A3B8).withValues(alpha: 0.20),
-        width: 1.0,
-      ),
       boxShadow: [
         BoxShadow(
           color: isDark
@@ -156,12 +144,6 @@ class ClayDecorations {
         colors: [top, base, bottom],
       ),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: focused
-            ? c.accent.withValues(alpha: 0.75)
-            : (isDark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.96)),
-        width: focused ? 1.6 : 1.3,
-      ),
       boxShadow: [
         if (focused)
           BoxShadow(
@@ -210,10 +192,6 @@ class ClayDecorations {
         colors: [top, eff, bottom],
       ),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: Colors.white.withValues(alpha: disabled ? 0.12 : (isDark ? 0.24 : 0.45)),
-        width: 1.25,
-      ),
       boxShadow: disabled
           ? null
           : [
@@ -263,12 +241,6 @@ class ClayDecorations {
         colors: [top, c.surface, bottom],
       ),
       borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-      border: Border(
-        top: BorderSide(
-          color: isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white,
-          width: 1.5,
-        ),
-      ),
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: isDark ? 0.65 : 0.18),

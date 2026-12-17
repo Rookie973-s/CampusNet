@@ -155,6 +155,7 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
                 {user.name}
                 {user.isVerifiedStaff && <Ic n="shield" s={12} c={T.gold} />}
                 {user.isVerifiedStudent && <VerifiedBadge size={14} />}
+                {user.isClassRep && <span title="Class Representative" style={{ display: "inline-flex", alignItems: "center" }}><Ic n="file" s={13} c="#10B981" stroke={2.4} /></span>}
               </div>
               <div style={{ fontSize: 12, color: "var(--mut)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {subtitle || user.email}
@@ -212,6 +213,67 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
             </span>
             <span>Download Android App (APK)</span>
           </a>
+
+          {/* Account & Navigation Menu (moved from Avatar dropdown into Avatar drawer) */}
+          {user && (
+            <div style={{ margin: "6px 0", borderTop: "1px solid var(--brd)", paddingTop: 6 }}>
+              <button
+                type="button"
+                className="mob-drawer-item"
+                onClick={() => { onClose(); navigate("/profile?tab=notifications"); }}
+              >
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Ic n="bell" s={17} c="var(--accent)" />
+                </span>
+                <span style={{ flex: 1 }}>Notifications</span>
+                {unread > 0 && (
+                  <span style={{ background: "#EF4444", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: 11, fontWeight: 800 }}>
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className={`mob-drawer-item${page === "communities" ? " on" : ""}`}
+                onClick={() => { onNav("communities"); onClose(); }}
+              >
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Ic n="users" s={17} c={page === "communities" ? T.gold : "var(--mut)"} />
+                </span>
+                <span>Communities</span>
+              </button>
+              <button
+                type="button"
+                className={`mob-drawer-item${page === "chats" ? " on" : ""}`}
+                onClick={() => { onNav("chats"); onClose(); }}
+              >
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Ic n="chat" s={17} c={page === "chats" ? T.gold : "var(--mut)"} />
+                </span>
+                <span>Chats</span>
+              </button>
+              <button
+                type="button"
+                className={`mob-drawer-item${page === "ads" ? " on" : ""}`}
+                onClick={() => { onNav("ads"); onClose(); }}
+              >
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Ic n="megaphone" s={17} c={page === "ads" ? T.gold : "var(--mut)"} />
+                </span>
+                <span>Place Ads</span>
+              </button>
+              <button
+                type="button"
+                className={`mob-drawer-item${page === "settings" ? " on" : ""}`}
+                onClick={() => { onNav("settings"); onClose(); }}
+              >
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Ic n="settings" s={17} c={page === "settings" ? T.gold : "var(--mut)"} />
+                </span>
+                <span>Settings</span>
+              </button>
+            </div>
+          )}
 
           {/* Trending Now — Topic-based discovery links */}
           <div style={{ margin: "8px 0 0", borderTop: "1px solid var(--brd)", padding: "14px 20px 4px" }}>

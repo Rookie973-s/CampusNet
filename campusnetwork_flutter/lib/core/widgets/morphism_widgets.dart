@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +13,8 @@ import '../motion/liquid_motion.dart';
 import '../network/api_client.dart';
 import '../theme/app_theme.dart';
 import '../theme/clay_system.dart';
+import 'morph_menu.dart';
+import 'soft_surface.dart';
 
 const Map<String, Color> _kNamedCssColors = {
   'red': Color(0xFFEF4444),
@@ -177,7 +178,7 @@ class ClayIconPill extends StatelessWidget {
   }
 }
 
-/// Theme-aware Sculpted 3D Claymorphism Card (soft pillowy edges, luminous top-left rim & dual depth shadows).
+/// Soft-Rim Performance-Patched Card (SoftSurface.lite: 1px cached gradient rim, NO blur, RepaintBoundary).
 class MorphismCard extends StatelessWidget {
   const MorphismCard({
     super.key,
@@ -194,21 +195,22 @@ class MorphismCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SoftSurface.lite(
+      radius: radius,
       padding: padding,
-      decoration: ClayDecorations.card(context, radius: radius, color: color),
+      color: color,
       child: child,
     );
   }
 }
 
-/// Impeller-safe Glass + Clay combined container (frosted backdrop blur + tactile 3D clay rim & pillowy depth).
+/// Fixed High-Impact Soft-Rim Surface (SoftSurface.rich: blurred gradient rim, inner highlight, tinted backdrop blur).
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
     super.key,
     required this.child,
     this.radius = 26,
-    this.sigma = 16,
+    this.sigma = 15,
     this.color,
     this.padding = EdgeInsets.zero,
   });
@@ -221,50 +223,14 @@ class GlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.cn;
-    final isDark = context.isDark;
     final reduced = LiquidSprings.reducedMotion(context);
-    final inner = Container(
+    return SoftSurface.rich(
+      radius: radius,
       padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? c.glassFill,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.88),
-          width: 1.25,
-        ),
-      ),
+      color: color,
+      blur: reduced ? 0 : sigma,
+      useBackdropBlur: !reduced,
       child: child,
-    );
-    final clipped = reduced
-        ? ClipRRect(borderRadius: BorderRadius.circular(radius), child: inner)
-        : RepaintBoundary(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                child: inner,
-              ),
-            ),
-          );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.45) : const Color(0xFF0F172A).withValues(alpha: 0.11),
-            blurRadius: 20,
-            spreadRadius: -3,
-            offset: const Offset(0, 9),
-          ),
-          BoxShadow(
-            color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white.withValues(alpha: 0.78),
-            blurRadius: 6,
-            offset: const Offset(-2, -2),
-          ),
-        ],
-      ),
-      child: clipped,
     );
   }
 }
@@ -332,21 +298,25 @@ class UserAvatar extends StatelessWidget {
       );
 }
 
-/// Shared BadgeRow: Verified Student blue checkmark + Official Website SUG Shield Icon (replaces "SUG" text!).
+/// Shared BadgeRow: Verified Student checkmark + SUG Shield + Class Representative green paper icon.
 class BadgeRow extends StatelessWidget {
   const BadgeRow({
     super.key,
     this.verified = false,
     this.staff = false,
+    this.classRep = false,
     this.isVerifiedStudent = false,
     this.isVerifiedStaff = false,
+    this.isClassRep = false,
     this.size = 15,
   });
 
   final bool verified;
   final bool staff;
+  final bool classRep;
   final bool isVerifiedStudent;
   final bool isVerifiedStaff;
+  final bool isClassRep;
   final double size;
 
   @override
@@ -354,7 +324,8 @@ class BadgeRow extends StatelessWidget {
     final c = context.cn;
     final showVerified = verified || isVerifiedStudent;
     final showStaff = staff || isVerifiedStaff;
-    if (!showVerified && !showStaff) return const SizedBox.shrink();
+    final showClassRep = classRep || isClassRep;
+    if (!showVerified && !showStaff && !showClassRep) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -372,6 +343,14 @@ class BadgeRow extends StatelessWidget {
             child: Tooltip(
               message: 'Verified SUG Official',
               child: Icon(Icons.verified_user_rounded, size: size, color: c.gold),
+            ),
+          ),
+        if (showClassRep)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Tooltip(
+              message: 'Class Representative',
+              child: Icon(Icons.description_rounded, size: size, color: const Color(0xFF10B981)),
             ),
           ),
       ],
@@ -392,6 +371,7 @@ class UserIdentity extends StatelessWidget {
     this.avatarUrl,
     this.verified = false,
     this.staff = false,
+    this.classRep = false,
     this.subtitle,
     this.avatarSize = 40,
     this.currentUserId,
@@ -405,6 +385,7 @@ class UserIdentity extends StatelessWidget {
   final String? avatarUrl;
   final bool verified;
   final bool staff;
+  final bool classRep;
   final String? subtitle;
   final double avatarSize;
   final int? currentUserId;
@@ -444,7 +425,7 @@ class UserIdentity extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: c.textPrimary),
                       ),
                     ),
-                    BadgeRow(verified: verified, staff: staff, size: 15),
+                    BadgeRow(verified: verified, staff: staff, classRep: classRep, size: 15),
                   ],
                 ),
                 if (username.isNotEmpty)
@@ -498,11 +479,14 @@ class FacultyDropdown extends StatelessWidget {
         );
 
     final hasSelected = value.isNotEmpty && value != 'All';
+    final triggerKey = GlobalKey();
     return LiquidTap(
-      onTap: () => _openSheet(context),
-      child: Container(
+      onTap: () => _openMorphDropdown(context, triggerKey),
+      child: SoftSurface.lite(
+        key: triggerKey,
+        radius: 999,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: ClayDecorations.input(context, radius: 999, focused: hasSelected),
+        tint: hasSelected ? c.accent : null,
         child: Row(
           children: [
             if (active?.colorHex != null)
@@ -550,84 +534,23 @@ class FacultyDropdown extends StatelessWidget {
     );
   }
 
-  void _openSheet(BuildContext context) {
-    final c = context.cn;
-    AppBottomSheet.show(
-      context,
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 38, height: 4, decoration: BoxDecoration(color: c.divider, borderRadius: BorderRadius.circular(99))),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(placeholder, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: c.textPrimary)),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close, size: 20, color: c.textSecondary),
-                    onPressed: () {
-                      if (Navigator.of(sheetCtx, rootNavigator: true).canPop()) {
-                        Navigator.of(sheetCtx, rootNavigator: true).pop();
-                      }
-                    },
-                  ),
-                ],
-              ),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: options.length,
-                  itemBuilder: (_, idx) {
-                    final opt = options[idx];
-                    final selected = opt.value == value;
-                    return LiquidTap(
-                      onTap: () {
-                        if (Navigator.of(sheetCtx, rootNavigator: true).canPop()) {
-                          Navigator.of(sheetCtx, rootNavigator: true).pop();
-                        }
-                        onChanged(opt.value);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                        margin: const EdgeInsets.symmetric(vertical: 2),
-                        decoration: BoxDecoration(
-                          color: selected ? c.accentSoft : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          children: [
-                            if (opt.colorHex != null)
-                              Container(
-                                width: 10,
-                                height: 10,
-                                margin: const EdgeInsets.only(right: 10),
-                                decoration: BoxDecoration(color: parseHexColor(opt.colorHex!), shape: BoxShape.circle),
-                              ),
-                            Expanded(
-                              child: Text(
-                                opt.label,
-                                style: TextStyle(
-                                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                  color: selected ? c.accent : c.textPrimary,
-                                ),
-                              ),
-                            ),
-                            if (selected) Icon(Icons.check_rounded, size: 18, color: c.accent),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+  void _openMorphDropdown(BuildContext context, GlobalKey triggerKey) {
+    showMorphMenu(
+      context: context,
+      triggerKey: triggerKey,
+      header: placeholder,
+      menuWidth: 260,
+      triggerRadius: 24,
+      panelRadius: 24,
+      items: [
+        for (final opt in options)
+          MorphMenuItem(
+            label: opt.label,
+            selected: opt.value == value,
+            dotColor: opt.colorHex != null ? parseHexColor(opt.colorHex!) : null,
+            onTap: () => onChanged(opt.value),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

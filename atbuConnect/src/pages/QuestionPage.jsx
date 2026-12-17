@@ -95,6 +95,7 @@ function CommentItem({
               <span className="cmt-author-name">{c.user}</span>
               {c.staff && <span className="cmt-staff-pill"><Ic n="shield" s={10} c={T.gold} /> SUG</span>}
               {c.isVerifiedStudent && <VerifiedBadge size={14} />}
+              {c.isClassRep && <span title="Class Representative" style={{ display: "inline-flex", alignItems: "center" }}><Ic n="file" s={13} c="#10B981" stroke={2.4} /></span>}
             </button>
             <div className="cmt-sub">
               {c.username && <span className="cmt-handle">@{c.username}</span>}
@@ -167,7 +168,7 @@ function CommentItem({
                 <Ic n="more" s={14} />
               </button>
               {menuOpen && (
-                <div className="fcard-menu" style={{ left: 0, right: "auto", minWidth: 160 }} onMouseLeave={() => setMenuOpen(false)}>
+                <div className="fcard-menu" style={{ right: 0, left: "auto", minWidth: 156, maxWidth: "calc(100vw - 32px)" }} onMouseLeave={() => setMenuOpen(false)}>
                   {c.canDelete && (
                     <button type="button" className="danger" onClick={() => { setMenuOpen(false); onDelete(c.id); }}>
                       <Ic n="trash" s={13} /> Delete

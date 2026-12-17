@@ -138,6 +138,7 @@ export default function QuestionCard({
             <span className="fcard-name-txt">{q.user}</span>
             {q.staff && <Ic n="shield" s={12} c={T.gold} />}
             {q.isVerifiedStudent && <VerifiedBadge size={14} />}
+            {q.isClassRep && <span title="Class Representative" style={{ display: "inline-flex", alignItems: "center" }}><Ic n="file" s={13} c="#10B981" stroke={2.4} /></span>}
           </button>
           {q.username && <div className="fcard-handle">@{q.username}</div>}
           <div className="fcard-meta">

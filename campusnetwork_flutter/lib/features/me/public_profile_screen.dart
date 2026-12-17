@@ -301,11 +301,12 @@ class _PortraitHeroCard extends StatelessWidget {
                         style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: cn.textPrimary),
                       ),
                     ),
-                    if (isVerifiedStudent || isVerifiedStaff) ...[
+                    if (isVerifiedStudent || isVerifiedStaff || profile['is_class_rep'] == true) ...[
                       const SizedBox(width: 6),
                       BadgeRow(
                         isVerifiedStudent: isVerifiedStudent,
                         isVerifiedStaff: isVerifiedStaff,
+                        isClassRep: profile['is_class_rep'] == true,
                         size: 18,
                       ),
                     ],

@@ -479,7 +479,7 @@ class _LibraryLandingViewState extends State<LibraryLandingView> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Download course PDFs, past questions and study materials shared by students on your campus.',
+                      'Download course PDFs, past questions and study materials shared by verified students on your campus — get verified to upload your own PDFs too.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: mut, fontSize: 14.5, height: 1.5),
                     ),

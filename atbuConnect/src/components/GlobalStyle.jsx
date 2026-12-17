@@ -456,13 +456,19 @@ const GlobalStyle = () => (
       animation:fadeUp .18s ease;
     }
     .mob-drawer{
-      position:absolute;top:0;right:0;width:min(300px,86vw);height:100dvh;max-height:100dvh;
+      position:absolute;top:0;right:0;width:min(308px,86vw);height:100dvh;max-height:100dvh;
       background:var(--surf);border-left:1px solid var(--brd);
-      box-shadow:-24px 0 60px rgba(0,0,0,.28);
+      border-radius:28px 0 0 28px;
+      box-shadow:-24px 0 60px rgba(0,0,0,.32);
       display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;
-      animation:slideInRight .26s cubic-bezier(.22,1,.36,1) both;
+      transform-origin:top right;
+      animation:cnDrawerLiquidIn .32s cubic-bezier(.22,1.15,.36,1) both;
     }
-    @keyframes slideInRight{from{transform:translateX(100%)}to{transform:translateX(0)}}
+    @keyframes cnDrawerLiquidIn{
+      0%{opacity:0;transform:translate3d(28px,-14px,0) scale(.88)}
+      65%{opacity:1;transform:translate3d(-3px,1px,0) scale(1.01)}
+      100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+    }
     .mob-drawer-item{
       display:flex;align-items:center;gap:14px;min-height:48px;
       padding:12px 20px;font-size:15px;font-weight:600;

@@ -618,21 +618,23 @@ class QuestionViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         question = serializer.save()
 
-        # Notify followers of this author
-        follower_ids = Follow.objects.filter(following=request.user).values_list("follower_id", flat=True)[:200]
-        if follower_ids:
-            for follower in User.objects.filter(pk__in=follower_ids, is_active=True):
-                notify(
-                    follower,
-                    notif_type=Notification.Type.POST_FROM_FOLLOWED,
-                    text=f"{request.user.display_name} (@{request.user.username}) posted: {question.title[:70]}",
-                    actor=request.user,
-                    link=f"/q/{question.public_id or question.pk}",
-                    question=question,
-                )
-
-        # Record & notify @mentions
-        extract_and_record_mentions(f"{question.title} {question.body}", request.user, question=question)
+        # Notify followers of this author & record @mentions without ever failing the post upload
+        try:
+            follower_ids = Follow.objects.filter(following=request.user).values_list("follower_id", flat=True)[:200]
+            if follower_ids:
+                for follower in User.objects.filter(pk__in=follower_ids, is_active=True):
+                    notify(
+                        follower,
+                        notif_type=Notification.Type.POST_FROM_FOLLOWED,
+                        text=f"{request.user.display_name} (@{request.user.username}) posted: {(question.title or question.body or 'a new update')[:70]}",
+                        actor=request.user,
+                        link=f"/q/{question.public_id or question.pk}",
+                        question=question,
+                    )
+            extract_and_record_mentions(f"{question.title} {question.body}", request.user, question=question)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Post-create notification failed for question %s", question.pk)
 
         out = QuestionDetailSerializer(question, context={"request": request})
         return Response(out.data, status=status.HTTP_201_CREATED)

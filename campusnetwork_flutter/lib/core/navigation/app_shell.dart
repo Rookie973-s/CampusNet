@@ -343,8 +343,8 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                           widget.navigationShell.goBranch(0, initialLocation: idx == 0);
                         },
                         child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 2),
-                          child: BrandMark(size: 32),
+                          padding: EdgeInsets.symmetric(vertical: 1),
+                          child: BrandMark(size: 40),
                         ),
                       ),
                       const Spacer(),
@@ -391,15 +391,41 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                       ),
                       LiquidTap(
                         onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: c.surfaceMuted.withValues(alpha: 0.7),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.glassBorder),
-                          ),
-                          child: Icon(Icons.menu_rounded, size: 21, color: c.textPrimary),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            if (user != null)
+                              UserAvatar(
+                                url: user.avatarUrl,
+                                initials: user.av,
+                                bgHex: user.bg,
+                                size: 40,
+                              )
+                            else
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: c.surfaceMuted.withValues(alpha: 0.85),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.person_rounded, size: 21, color: c.textPrimary),
+                              ),
+                            if (user != null && unread > 0)
+                              Positioned(
+                                right: -2,
+                                top: -2,
+                                child: Container(
+                                  width: 11,
+                                  height: 11,
+                                  decoration: BoxDecoration(
+                                    color: c.danger,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: c.surface, width: 1.8),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -441,68 +467,106 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
                     alignment: Alignment.bottomCenter,
                     clipBehavior: Clip.none,
                     children: [
-                      // Concave Notched Bottom Bar Shape (NAVIGATION BAR reference!)
+                      // Concave Notched Bottom Bar Shape with Soft-Rim Rich Surface & Stretching Liquid Pill
                       RepaintBoundary(
                         child: ClipPath(
                           clipper: _NotchedNavClipper(),
                           child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                             child: CustomPaint(
-                              painter: _NotchedNavPainter(fill: c.glassFill, border: c.glassBorder),
+                              painter: _NotchedNavPainter(
+                                base: c.surfaceElevated,
+                                isDark: context.isDark,
+                              ),
                               child: SizedBox(
                                 height: 68,
                                 width: double.infinity,
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                                  child: Row(
-                                    children: [
-                                      _NavTab(
-                                        icon: Icons.article_outlined,
-                                        activeIcon: Icons.article_rounded,
-                                        label: 'Feed',
-                                        active: idx == 0,
-                                        onTap: () {
-                                          _toggleFab(false);
-                                          chromeCtrl.show();
-                                          widget.navigationShell.goBranch(0, initialLocation: idx == 0);
-                                        },
-                                      ),
-                                      _NavTab(
-                                        icon: Icons.menu_book_outlined,
-                                        activeIcon: Icons.menu_book_rounded,
-                                        label: 'Library',
-                                        active: idx == 1,
-                                        onTap: () {
-                                          _toggleFab(false);
-                                          chromeCtrl.show();
-                                          widget.navigationShell.goBranch(1, initialLocation: idx == 1);
-                                        },
-                                      ),
-                                      const SizedBox(width: 72),
-                                      _NavTab(
-                                        icon: Icons.people_outline_rounded,
-                                        activeIcon: Icons.people_rounded,
-                                        label: 'SUG',
-                                        active: idx == 2,
-                                        onTap: () {
-                                          _toggleFab(false);
-                                          chromeCtrl.show();
-                                          widget.navigationShell.goBranch(2, initialLocation: idx == 2);
-                                        },
-                                      ),
-                                      _NavTab(
-                                        icon: Icons.person_outline_rounded,
-                                        activeIcon: Icons.person_rounded,
-                                        label: 'Me',
-                                        active: idx == 3,
-                                        hasUnread: unread > 0,
-                                        onTap: () {
-                                          _toggleFab(false);
-                                          chromeCtrl.show();
-                                          widget.navigationShell.goBranch(3, initialLocation: idx == 3);
-                                        },
-                                      ),
-                                    ],
+                                  child: LayoutBuilder(
+                                    builder: (navCtx, box) {
+                                      // Stretching liquid pill indicator gliding smoothly across 4 tabs
+                                      final sideW = (box.maxWidth - 72) / 2;
+                                      final tabW = sideW / 2;
+                                      final pillW = (tabW - 10).clamp(44.0, 74.0);
+                                      final double pillLeft = switch (idx) {
+                                        0 => (tabW - pillW) / 2,
+                                        1 => tabW + (tabW - pillW) / 2,
+                                        2 => sideW + 72 + (tabW - pillW) / 2,
+                                        _ => sideW + 72 + tabW + (tabW - pillW) / 2,
+                                      };
+                                      return Stack(
+                                        alignment: Alignment.centerLeft,
+                                        children: [
+                                          AnimatedPositioned(
+                                            duration: LiquidSprings.reducedMotion(navCtx)
+                                                ? const Duration(milliseconds: 120)
+                                                : const Duration(milliseconds: 300),
+                                            curve: const Cubic(0.34, 1.38, 0.64, 1.0),
+                                            left: pillLeft,
+                                            top: 10,
+                                            bottom: 10,
+                                            width: pillW,
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: c.accentSoft,
+                                                borderRadius: BorderRadius.circular(999),
+                                              ),
+                                            ),
+                                          ),
+                                          Row(
+                                            children: [
+                                              _NavTab(
+                                                icon: Icons.article_outlined,
+                                                activeIcon: Icons.article_rounded,
+                                                label: 'Feed',
+                                                active: idx == 0,
+                                                onTap: () {
+                                                  _toggleFab(false);
+                                                  chromeCtrl.show();
+                                                  widget.navigationShell.goBranch(0, initialLocation: idx == 0);
+                                                },
+                                              ),
+                                              _NavTab(
+                                                icon: Icons.menu_book_outlined,
+                                                activeIcon: Icons.menu_book_rounded,
+                                                label: 'Library',
+                                                active: idx == 1,
+                                                onTap: () {
+                                                  _toggleFab(false);
+                                                  chromeCtrl.show();
+                                                  widget.navigationShell.goBranch(1, initialLocation: idx == 1);
+                                                },
+                                              ),
+                                              const SizedBox(width: 72),
+                                              _NavTab(
+                                                icon: Icons.people_outline_rounded,
+                                                activeIcon: Icons.people_rounded,
+                                                label: 'SUG',
+                                                active: idx == 2,
+                                                onTap: () {
+                                                  _toggleFab(false);
+                                                  chromeCtrl.show();
+                                                  widget.navigationShell.goBranch(2, initialLocation: idx == 2);
+                                                },
+                                              ),
+                                              _NavTab(
+                                                icon: Icons.person_outline_rounded,
+                                                activeIcon: Icons.person_rounded,
+                                                label: 'Me',
+                                                active: idx == 3,
+                                                hasUnread: unread > 0,
+                                                onTap: () {
+                                                  _toggleFab(false);
+                                                  chromeCtrl.show();
+                                                  widget.navigationShell.goBranch(3, initialLocation: idx == 3);
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
@@ -600,25 +664,50 @@ class _NotchedNavClipper extends CustomClipper<Path> {
 }
 
 class _NotchedNavPainter extends CustomPainter {
-  _NotchedNavPainter({required this.fill, required this.border});
-  final Color fill;
-  final Color border;
+  _NotchedNavPainter({required this.base, required this.isDark});
+  final Color base;
+  final bool isDark;
+
+  final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
+  final Paint _rimPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.35
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.0);
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = _buildNotchedPath(size);
-    canvas.drawPath(path, Paint()..color = fill);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
-    );
+    final rect = Offset.zero & size;
+    final topFill = Color.lerp(base, Colors.white, isDark ? 0.05 : 0.42)!
+        .withValues(alpha: isDark ? 0.90 : 0.93);
+    final botFill = Color.lerp(base, isDark ? Colors.black : const Color(0xFFDCE5F2), isDark ? 0.14 : 0.16)!
+        .withValues(alpha: isDark ? 0.92 : 0.94);
+
+    _fillPaint.shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [topFill, botFill],
+    ).createShader(rect);
+    canvas.drawPath(path, _fillPaint);
+
+    // Soft-Rim directional gradient stroke (bright top-left -> fading sides -> faint bottom-right echo)
+    final hiAlpha = isDark ? 0.30 : 0.85;
+    _rimPaint.shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Colors.white.withValues(alpha: hiAlpha),
+        Colors.white.withValues(alpha: 0.0),
+        Colors.white.withValues(alpha: 0.0),
+        Colors.white.withValues(alpha: hiAlpha * 0.42),
+      ],
+      stops: const [0.0, 0.38, 0.72, 1.0],
+    ).createShader(rect);
+    canvas.drawPath(path, _rimPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _NotchedNavPainter old) => old.fill != fill || old.border != border;
+  bool shouldRepaint(covariant _NotchedNavPainter old) => old.base != base || old.isDark != isDark;
 }
 
 Path _buildNotchedPath(Size size) {

@@ -27,7 +27,7 @@ export default function LandingPage({ onLogin, onRegister }) {
         <div className="lp-photo">
           <img className="lp-img" src={heroImg} alt="" fetchpriority="high" />
           <div className="lp-brand">
-            <span className="lp-logo"><BrandMark size={78} bare /></span>
+            <span className="lp-logo"><BrandMark size={96} bare /></span>
             <span className="lp-name">Campus<b>Network</b></span>
           </div>
         </div>

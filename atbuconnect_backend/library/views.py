@@ -187,17 +187,26 @@ def catalog(request):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def my_permissions(request):
-    """Guests get can_upload=false (not an error) so the UI can simply hide the button."""
-    from accounts.entitlements import is_og_admin
-    if is_og_admin(request.user):
-        return Response({"can_upload": True, "is_global_uploader": True, "scope": None})
+    """Guests & unverified students get can_upload=false; all Verified Students, SUG,
+    Class Reps, and Admins get can_upload=true. Class Reps also receive their moderation scope."""
+    from .permissions import _is_verified_uploader, can_upload, is_admin
     rep = get_rep(request.user)
-    if not rep:
-        return Response({"can_upload": False, "is_global_uploader": False, "scope": None})
-    return Response({"can_upload": True, "is_global_uploader": False, "scope": {
-        "level": rep.level,
-        "faculty": rep.academic_department.faculty_id,
-        "faculty_name": rep.academic_department.faculty.name,
-        "department": rep.academic_department_id,
-        "department_name": rep.academic_department.name,
-    }})
+    scope = (
+        {
+            "level": rep.level,
+            "faculty": rep.academic_department.faculty_id,
+            "faculty_name": rep.academic_department.faculty.name,
+            "department": rep.academic_department_id,
+            "department_name": rep.academic_department.name,
+        }
+        if rep
+        else None
+    )
+    allowed = can_upload(request.user)
+    global_uploader = is_admin(request.user) or _is_verified_uploader(request.user)
+    return Response({
+        "can_upload": allowed,
+        "is_global_uploader": global_uploader,
+        "is_class_rep": rep is not None,
+        "scope": scope,
+    })

@@ -220,7 +220,7 @@ export function LibraryLanding({ onContinue }) {
         <div className="land-pdf-sheet">
           <h1>Your campus library, in your pocket.</h1>
           <p>
-            Download course PDFs, past questions and study materials shared by students on your campus.
+            Download course PDFs, past questions and study materials shared by verified students on your campus — get verified to upload your own PDFs too.
           </p>
 
           {/* Slide-to-continue pill (accessible tap works too!) */}

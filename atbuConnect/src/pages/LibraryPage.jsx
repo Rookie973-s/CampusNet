@@ -185,17 +185,17 @@ function LibraryPage({ user, onLogin, toast }) {
         </div>
       </div>
 
-      {/* Class Representative PDF Upload Notice */}
+      {/* Verified Student PDF Upload & Class Representative Moderation Notice */}
       <div className="lib-rep-notice" role="note">
-        <Ic n="mail" s={16} c="var(--accent)" />
+        <Ic n="file" s={16} c="#10B981" />
         <span>
-          <strong>Are you a Class Representative?</strong> Send a message with proof of your role to{" "}
+          <strong>All Verified Students can upload course PDFs!</strong> Get verified to upload and share study materials with your campus. Are you a Class Rep? Email proof of office to{" "}
           <a
-            href="mailto:campusnetworkcenet@gmail.com?subject=Class%20Rep%20PDF%20Upload%20Access&body=Hello%20CampusNetwork%20Team%2C%0A%0AI%20am%20a%20Class%20Representative%20requesting%20PDF%20upload%20access.%20Attached%20is%20my%20proof%20of%20office."
+            href="mailto:campusnetworkcenet@gmail.com?subject=Class%20Rep%20Badge%20%26%20Moderation&body=Hello%20CampusNetwork%20Team%2C%0A%0AI%20am%20a%20Class%20Representative%20requesting%20the%20Class%20Rep%20badge%20and%20PDF%20moderation%20for%20my%20class.%20Attached%20is%20my%20proof%20of%20office."
           >
             campusnetworkcenet@gmail.com
           </a>{" "}
-          to get PDF upload access for your class.
+          to receive the green Class Rep badge and manage PDFs for your level &amp; department.
         </span>
       </div>
 

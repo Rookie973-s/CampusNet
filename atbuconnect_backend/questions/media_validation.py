@@ -9,6 +9,7 @@ Nothing is trusted from the client: not the filename, not the Content-Type.
   claims to be short but isn't, is rejected. WebM/AVI/MKV are not accepted, because we
   have no dependency-free way to measure their duration reliably.
 """
+import math
 import struct
 
 from django.conf import settings
@@ -158,19 +159,31 @@ def validate_video(f):
         mb = max(1, limit_bytes // (1024 * 1024))
         raise ValidationError(f"Videos can be at most {mb} MB. Please trim or compress your video and try again.")
 
-    f.seek(0)
-    magic = f.read(4)
-    f.seek(0)
+    try:
+        f.seek(0)
+        magic = f.read(4)
+        f.seek(0)
+    except (OSError, ValueError):
+        raise ValidationError("Could not read the uploaded video file. Please try again.")
     if magic == _WEBM_MAGIC:
         return None
 
-    if not _is_valid_isobmff(f, size):
+    try:
+        if not _is_valid_isobmff(f, size):
+            f.seek(0)
+            raise ValidationError("The video must be a valid MP4, MOV, M4V, or WebM file.")
+        duration = video_duration_seconds(f, size)
         f.seek(0)
-        raise ValidationError("The video must be a valid MP4, MOV, M4V, or WebM file.")
+    except ValidationError:
+        raise
+    except (OSError, struct.error, OverflowError, ValueError, TypeError):
+        try:
+            f.seek(0)
+        except Exception:
+            pass
+        return None
 
-    duration = video_duration_seconds(f, size)
-    f.seek(0)
-    if duration is None:
+    if duration is None or not math.isfinite(duration):
         # Fragmented MP4 or moov-at-end recording without readable mvhd duration;
         # ftyp brand & size cap already validated.
         return None

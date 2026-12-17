@@ -574,8 +574,8 @@ function ProfilePage({ user, toast, onUserUpdate, onLogin, onLogout }) {
                       </span>
                     </div>
                     <p style={{ fontSize: 13.5, color: "var(--mut)", lineHeight: 1.6 }}>
-                      Verified Students receive a unique animated checkmark badge (distinct from SUG shield badges) plus exclusive platform benefits:
-                      <strong> edit your own posts, delete your posts anytime (no 24h limit), longer posts up to 1,200 words, unlimited username changes, prioritized comments, and optional ad-free browsing!</strong>
+                      Verified Students receive a unique checkmark badge (distinct from SUG shield and Class Rep badges) plus exclusive platform benefits:
+                      <strong> upload &amp; share course PDFs in the Campus Library, upload videos &amp; multiple photos, edit your own posts, delete your posts anytime (no 24h limit), longer posts up to 1,200 words, unlimited username changes, prioritized comments, and optional ad-free browsing!</strong>
                     </p>
                   </div>
 
