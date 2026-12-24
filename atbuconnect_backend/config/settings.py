@@ -106,6 +106,16 @@ if DATABASES["default"]["ENGINE"] == "django.db.backends.mysql":
         "charset": "utf8mb4",
         "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
     }
+elif DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    pg_host = DATABASES["default"].get("HOST", "") or ""
+    pg_options = DATABASES["default"].setdefault("OPTIONS", {})
+    if pg_host and pg_host not in ("localhost", "127.0.0.1"):
+        pg_options.setdefault("sslmode", "require")
+    if "-pooler" in pg_host:
+        # Neon PgBouncer transaction pooling requires disabling server-side cursors
+        # (used by .iterator() in chunked media streaming) and letting PgBouncer pool.
+        DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+        DATABASES["default"]["CONN_MAX_AGE"] = 0
 
 
 # ── Password validation ─────────────────────────────────────
