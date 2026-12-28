@@ -78,14 +78,19 @@ export async function listCommunityPosts(slug, { sort = "recent", tab = "posts",
   return { results: Array.isArray(results) ? results : [], hasMore: !!data.next };
 }
 
-export async function createCommunityPost(slug, { title = "", body, bodyHtml = "", isImportant = false, image = null }) {
+export async function createCommunityPost(slug, { title = "", body = "", bodyHtml = "", isImportant = false, image = null, pollOptions = [] }) {
   const form = new FormData();
   if (title) form.append("title", title);
   form.append("body", body);
   if (bodyHtml) form.append("body_html", bodyHtml);
   form.append("is_important", isImportant ? "true" : "false");
   if (image) form.append("image", image);
+  (pollOptions || []).map((s) => String(s || "").trim()).filter(Boolean).forEach((opt) => form.append("poll_options", opt));
   return apiUpload(`/communities/${encodeURIComponent(slug)}/posts/`, form);
+}
+
+export async function voteCommunityPoll(postId, optionId) {
+  return api.post(`/community-posts/${postId}/poll-vote/`, { option_id: optionId }, { auth: "required" });
 }
 
 export async function likeCommunityPost(postId) {

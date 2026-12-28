@@ -110,49 +110,21 @@ class SoftSurface extends StatelessWidget {
     final bottomFill = Color.lerp(base, isDark ? Colors.black : const Color(0xFFDCE5F2), isDark ? 0.14 : 0.18)!
         .withValues(alpha: effectiveBodyOpacity);
 
-    final shape = radius >= 900
-        ? const StadiumBorder()
-        : ContinuousRectangleBorder(borderRadius: BorderRadius.circular(radius * 1.45));
+    final effectiveRadius = radius >= 900 ? 999.0 : radius;
+    final br = BorderRadius.circular(effectiveRadius);
 
-    Widget surface = Container(
-      decoration: ShapeDecoration(
-        shape: shape,
+    Widget inner = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: br,
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [topFill, bottomFill],
         ),
-        shadows: _isRich
-            ? [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.48)
-                      : const Color(0xFF0F172A).withValues(alpha: 0.11),
-                  blurRadius: 28,
-                  spreadRadius: -4,
-                  offset: const Offset(0, 12),
-                ),
-                if (isDark)
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.035),
-                    blurRadius: 10,
-                    offset: const Offset(-2, -2),
-                  ),
-              ]
-            : [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.34)
-                      : const Color(0xFF0F172A).withValues(alpha: 0.07),
-                  blurRadius: 14,
-                  spreadRadius: -3,
-                  offset: const Offset(0, 6),
-                ),
-              ],
       ),
       child: CustomPaint(
         foregroundPainter: _SoftRimPainter(
-          radius: radius,
+          radius: effectiveRadius,
           rimWidth: rimWidth,
           rimOpacity: effectiveRimOpacity,
           isDark: isDark,
@@ -166,14 +138,47 @@ class SoftSurface extends StatelessWidget {
     );
 
     if (_isRich && useBackdropBlur && blur > 0) {
-      surface = ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
+      inner = ClipRRect(
+        borderRadius: br,
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: surface,
+          child: inner,
         ),
       );
+    } else {
+      inner = ClipRRect(
+        borderRadius: br,
+        child: inner,
+      );
     }
+
+    Widget surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: br,
+        boxShadow: _isRich
+            ? [
+                BoxShadow(
+                  color: isDark
+                      ? Colors.black.withValues(alpha: 0.50)
+                      : const Color(0xFF0F172A).withValues(alpha: 0.11),
+                  blurRadius: 24,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: isDark
+                      ? Colors.black.withValues(alpha: 0.36)
+                      : const Color(0xFF0F172A).withValues(alpha: 0.07),
+                  blurRadius: 14,
+                  spreadRadius: -3,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+      ),
+      child: inner,
+    );
 
     if (margin != null) {
       surface = Padding(padding: margin!, child: surface);

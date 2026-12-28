@@ -66,13 +66,17 @@ export default function TopNav({
     onNav(item.page);
   };
 
+  const isGuestBar = !user && variant === "bar";
+
   return (
     <header className={`tn tn--${variant}${variant === "bar" && hidden ? " tn--hidden" : ""}`} ref={wrap}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-        <button type="button" className="tn-brand" onClick={() => onNav("home")} aria-label={`CampusNetwork (${uni.shortName}) — home`}>
-          <BrandMark size={44} />
-          <span className="tn-brand-text">Campus<b>Network</b></span>
-        </button>
+        {!isGuestBar && (
+          <button type="button" className="tn-brand" onClick={() => onNav("home")} aria-label={`CampusNetwork (${uni.shortName}) — home`}>
+            <BrandMark size={44} />
+            <span className="tn-brand-text">Campus<b>Network</b></span>
+          </button>
+        )}
         <button
           type="button"
           className="tn-uni-pill"
@@ -94,12 +98,12 @@ export default function TopNav({
       </nav>
 
       <div className="tn-actions">
-        {!user && (
+        {!user && !isGuestBar && (
           <div className="tn-auth tn-auth--desktop">
             <button type="button" className="tn-btn tn-btn--join cn-press" onClick={onLogin}>{t("nav.login") || "Sign In"}</button>
           </div>
         )}
-        {!user && (
+        {!user && !isGuestBar && (
           <div className="tn-auth tn-auth--mobile">
             <button type="button" className="tn-btn tn-btn--join tn-mob-auth cn-press" onClick={onLogin}>
               {t("nav.login") || "Sign In"}
@@ -116,9 +120,9 @@ export default function TopNav({
 
           {user && (
             <div className="tn-pop tn-notif-wrap">
-              <button type="button" className="tn-ib tn-notif-btn" aria-haspopup="true" aria-expanded={notifOpen}
+              <button type="button" className="tn-ib tn-notif-btn"
                 aria-label={unread > 0 ? t("nav.notificationsUnread", { n: unread }) : t("nav.notifications")}
-                onClick={() => { setNotifOpen((p) => !p); setUserOpen(false); }}>
+                onClick={() => { setNotifOpen(false); setUserOpen(false); onNav("notifications"); }}>
                 <Ic n="bell" s={17} />
                 {unread > 0 && <span className="tn-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
               </button>
@@ -163,13 +167,29 @@ export default function TopNav({
                   unread={unread}
                   activeIcon={activeMenuIcon}
                   triggerRef={avatarTriggerRef}
-                  onOpenNotifs={() => { setActiveMenuIcon("bell"); setUserOpen(false); setNotifOpen(true); }}
+                  onOpenNotifs={() => { setActiveMenuIcon("bell"); setUserOpen(false); onNav("notifications"); }}
                   onNavigate={(dest, iconName) => { if (iconName) setActiveMenuIcon(iconName); onNav(dest); setUserOpen(false); }}
                   onLogout={() => { setActiveMenuIcon(null); onLogout(); setUserOpen(false); }}
                   onClose={() => { setUserOpen(false); avatarTriggerRef.current?.focus(); }}
                 />
               )}
             </div>
+          )}
+
+          {/* Guest desktop User icon so guests can open account/sign-in cleanly without crowded Login pill */}
+          {isGuestBar && (
+            <button
+              type="button"
+              className="tn-avatar tn-avatar--liquid tn-desktop-user-pop"
+              onClick={onLogin}
+              aria-label="Sign in"
+              title="Sign in"
+              style={{ padding: 0, overflow: "visible", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <span className="tn-morphed-circle" style={{ background: "rgba(255,255,255,0.16)" }}>
+                <Ic n="user" s={19} c="#ffffff" />
+              </span>
+            </button>
           )}
 
           {/* Mobile/Tablet menu trigger: Avatar replaces old hamburger icon with liquid morph feel */}

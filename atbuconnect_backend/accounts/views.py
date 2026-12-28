@@ -77,6 +77,7 @@ class RegisterView(generics.CreateAPIView):
     """POST /api/auth/register/"""
 
     serializer_class = RegisterSerializer
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_register"
@@ -103,6 +104,7 @@ class LoginView(APIView):
 
     Accepts phone number, email address, username, or legacy matric number.
     """
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_login"
@@ -327,6 +329,7 @@ class ForgotPasswordView(APIView):
     Rate-limited per IP (DRF throttle) and per email (max 3/hour).
     """
 
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
@@ -384,6 +387,7 @@ class ForgotPasswordView(APIView):
 class VerifyResetCodeView(APIView):
     """POST /api/auth/verify-reset-code/ {"email": "...", "code": "123456"}"""
 
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
@@ -418,6 +422,7 @@ class VerifyResetCodeView(APIView):
 class ResetPasswordView(APIView):
     """POST /api/auth/reset-password/ {"token": "...", "new_password": "...", "confirm_password": "..."}"""
 
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
@@ -1122,6 +1127,7 @@ def _unique_username(base: str) -> str:
 class GoogleLoginView(APIView):
     """POST /api/auth/google/ {"credential": "<Google ID token>"}"""
 
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):

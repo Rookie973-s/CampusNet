@@ -5,7 +5,7 @@ from rest_framework import serializers
 from accounts.serializers import UserPublicSerializer
 from config.security import sanitize_rich_html, strip_html_to_text, validate_and_reencode_image
 
-from .models import Community, CommunityMembership, CommunityPost, CommunityPostComment
+from .models import Community, CommunityMembership, CommunityPollOption, CommunityPost, CommunityPostComment
 
 
 def _abs(request, file_field):
@@ -185,6 +185,9 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     community_slug = serializers.CharField(source="community.slug", read_only=True)
     community_accent_color = serializers.CharField(source="community.accent_color", read_only=True)
     reposted_by = serializers.SerializerMethodField()
+    poll_options = serializers.SerializerMethodField()
+    poll_total_votes = serializers.SerializerMethodField()
+    my_poll_option = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityPost
@@ -193,10 +196,15 @@ class CommunityPostSerializer(serializers.ModelSerializer):
             "user", "title", "body", "body_html", "is_important",
             "image", "image_url", "time", "likes", "liked",
             "reposts_count", "reposted", "bookmarks_count", "bookmarked",
-            "comments_count", "can_manage", "reposted_by", "created_at", "edited_at",
+            "comments_count", "can_manage", "reposted_by",
+            "poll_options", "poll_total_votes", "my_poll_option",
+            "created_at", "edited_at",
         ]
         read_only_fields = ["id", "community", "user", "time", "created_at", "edited_at"]
-        extra_kwargs = {"image": {"write_only": True, "required": False}}
+        extra_kwargs = {
+            "image": {"write_only": True, "required": False},
+            "body": {"required": False, "allow_blank": True},
+        }
 
     def get_image_url(self, obj):
         return _abs(self.context.get("request"), obj.image)
@@ -249,6 +257,76 @@ class CommunityPostSerializer(serializers.ModelSerializer):
             user=u,
             role__in=[CommunityMembership.Role.OWNER, CommunityMembership.Role.ADMIN],
         ).exists()
+
+    def get_poll_options(self, obj):
+        opts = list(obj.poll_options.all())
+        if not opts:
+            return []
+        total = obj.poll_votes.count()
+        req = self.context.get("request")
+        u = getattr(req, "user", None)
+        my_opt_id = None
+        if u and u.is_authenticated:
+            v = obj.poll_votes.filter(user=u).first()
+            my_opt_id = v.option_id if v else None
+        out = []
+        for o in opts:
+            c = o.votes.count()
+            pct = round((c / total) * 100) if total else 0
+            out.append({
+                "id": o.id,
+                "text": o.text,
+                "votes": c,
+                "percent": pct,
+                "voted": o.id == my_opt_id,
+            })
+        return out
+
+    def get_poll_total_votes(self, obj):
+        if not obj.poll_options.exists():
+            return 0
+        return obj.poll_votes.count()
+
+    def get_my_poll_option(self, obj):
+        req = self.context.get("request")
+        u = getattr(req, "user", None)
+        if not (u and u.is_authenticated) or not obj.poll_options.exists():
+            return None
+        v = obj.poll_votes.filter(user=u).first()
+        return v.option_id if v else None
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        req = self.context.get("request")
+        raw_poll = None
+        if req is not None:
+            raw_poll = req.data.getlist("poll_options") if hasattr(req.data, "getlist") else req.data.get("poll_options")
+        poll_items = []
+        if isinstance(raw_poll, list):
+            for entry in raw_poll:
+                s = str(entry or "").strip()[:140]
+                if s:
+                    poll_items.append(s)
+        if poll_items:
+            if len(poll_items) < 2:
+                raise serializers.ValidationError({"poll_options": "A poll requires at least 2 options."})
+            if len(poll_items) > 6:
+                raise serializers.ValidationError({"poll_options": "A poll can have at most 6 options."})
+        self._poll_items = poll_items
+
+        body_val = (attrs.get("body") or "").strip()
+        title_val = (attrs.get("title") or "").strip()
+        if not body_val and title_val:
+            attrs["body"] = title_val
+        elif not body_val and not title_val and not attrs.get("image") and not poll_items:
+            raise serializers.ValidationError({"body": "Please write your post or add a poll."})
+        return attrs
+
+    def create(self, validated_data):
+        post = super().create(validated_data)
+        for pos, text in enumerate(getattr(self, "_poll_items", [])):
+            CommunityPollOption.objects.create(post=post, text=text, position=pos)
+        return post
 
     def validate_image(self, f):
         if not f:

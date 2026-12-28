@@ -13,6 +13,7 @@ import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
@@ -248,10 +249,10 @@ class _MeScreenState extends ConsumerState<MeScreen> {
 
     final postsList = _contentTab == 'questions' ? _myQuestions : _savedQuestions;
 
-    return RefreshIndicator(
-      color: cn.accent,
+    return CnPullToRefresh(
       onRefresh: _loadAll,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 130),
         children: [
           // Profile Hero Header (PROFILE reference)

@@ -38,7 +38,7 @@ function HamburgerIcon({ open }) {
  * Dark/Light theme toggle switch, and Sign Out button (when signed in).
  * Sign In / Join Free now live in the upper mobile TopNav instead of inside the drawer.
  */
-function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniversity, toggleTheme, theme, unread }) {
+function MobileDrawer({ open, onClose, page, onNav, user, onLogin, onLogout, onSwitchUniversity, toggleTheme, theme, unread }) {
   const navigate = useNavigate();
   const { uni } = useUniversity();
   const apkUrl = useLiveApkUrl();
@@ -146,8 +146,8 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
           </button>
         </div>
 
-        {/* Real User Info (only when logged in) */}
-        {user && (
+        {/* Real User Info (when logged in) OR Sign In prompt (for guests) */}
+        {user ? (
           <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--brd)", display: "flex", alignItems: "center", gap: 12, background: "var(--surfA)" }}>
             <UserAvatar src={user.avatarUrl} av={user.av || "?"} bg={user.bg} size={44} />
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -166,6 +166,21 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
                 {unread}
               </span>
             )}
+          </div>
+        ) : (
+          <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--brd)", background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: 14, color: "var(--txt)" }}>Browsing as Guest</div>
+              <div style={{ fontSize: 12, color: "var(--mut)" }}>Sign in to post, vote &amp; join communities</div>
+            </div>
+            <button
+              type="button"
+              className="btn-p cn-press"
+              style={{ padding: "8px 14px", fontSize: 12.5, flexShrink: 0 }}
+              onClick={() => { onClose(); onLogin && onLogin(); }}
+            >
+              Sign In
+            </button>
           </div>
         )}
 
@@ -219,10 +234,10 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogout, onSwitchUniv
             <div style={{ margin: "6px 0", borderTop: "1px solid var(--brd)", paddingTop: 6 }}>
               <button
                 type="button"
-                className="mob-drawer-item"
-                onClick={() => { onClose(); navigate("/profile?tab=notifications"); }}
+                className={`mob-drawer-item${page === "notifications" ? " on" : ""}`}
+                onClick={() => { onNav("notifications"); onClose(); }}
               >
-                <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <span style={{ width: 34, height: 34, borderRadius: 9, background: page === "notifications" ? "rgba(59,130,246,.14)" : "var(--surfA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <Ic n="bell" s={17} c="var(--accent)" />
                 </span>
                 <span style={{ flex: 1 }}>Notifications</span>

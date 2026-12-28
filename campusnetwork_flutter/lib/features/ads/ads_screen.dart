@@ -11,6 +11,7 @@ import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/form_templates.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/paystack_sheet.dart';
@@ -177,8 +178,7 @@ class _AdsDashboardScreenState extends ConsumerState<AdsDashboardScreen> {
                 ),
               ),
             )
-          : RefreshIndicator(
-              color: cn.accent,
+          : CnPullToRefresh(
               onRefresh: _load,
               child: _loading ? const AdsDashboardSkeleton() : _buildDashboardBody(cn),
             ),

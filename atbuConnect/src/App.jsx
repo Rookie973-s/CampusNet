@@ -33,6 +33,7 @@ const CommunitiesPage = lazy(() => import("./pages/CommunitiesPage"));
 const CommunityDetailPage = lazy(() => import("./pages/CommunityDetailPage"));
 const AdsPage = lazy(() => import("./pages/AdsPage"));
 const ChatsPage = lazy(() => import("./pages/ChatsPage"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 
 import AuthModal from "./modals/AuthModal";
@@ -47,12 +48,12 @@ import { listNotifications, markAllRead as apiMarkAllRead, markRead as apiMarkRe
 const ROUTES = {
   home: "/", feed: "/feed", sug: "/sug", staff: "/sug",
   apply: "/apply", profile: "/profile", "profile-settings": "/profile?tab=settings",
-  media: "/library", communities: "/communities", chats: "/chats", ads: "/ads", about: "/about",
+  media: "/library", communities: "/communities", chats: "/chats", notifications: "/notifications", ads: "/ads", about: "/about",
 };
 const PATH_TO_PAGE = {
   "/": "home", "/feed": "feed", "/sug": "sug", "/staff": "sug",
   "/apply": "apply", "/profile": "profile", "/media": "media", "/library": "media",
-  "/communities": "communities", "/chats": "chats", "/ads": "ads", "/about": "about",
+  "/communities": "communities", "/chats": "chats", "/notifications": "notifications", "/ads": "ads", "/about": "about",
 };
 
 const initialTheme = () => {
@@ -198,7 +199,7 @@ export default function App() {
     <div style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", display: "flex", flexDirection: "column" }}>
       <GlobalStyle />
       <ToastContainer toasts={toasts} />
-      {!isHome && !chromeless && page !== "chats" && (
+      {!isHome && !chromeless && page !== "chats" && !/^\/communities\/[^/]+/.test(location.pathname) && (
         <BackToTop
           onAsk={page === "feed" && !viewQ ? () => (user ? setQuickAsk(true) : promptLogin(t("guest.actions.post"))) : null}
           askLabel={t("nav.ask")}
@@ -235,6 +236,17 @@ export default function App() {
           <Route path="/communities/:slug" element={<CommunityDetailPage user={user} onLogin={promptLogin} toast={toast} />} />
           <Route path="/ads" element={<AdsPage user={user} onLogin={promptLogin} toast={toast} />} />
           <Route path="/chats" element={<ChatsPage user={user} onLogin={promptLogin} toast={toast} />} />
+          <Route path="/notifications" element={
+            <NotificationsPage
+              user={user}
+              notifs={notifs}
+              onLogin={openLogin}
+              onRefresh={refreshNotifs}
+              onMarkAll={() => { setNotifs((p) => p.map((n) => ({ ...n, unread: false }))); if (user) apiMarkAllRead().catch(() => {}); }}
+              onMarkOne={(id) => { setNotifs((p) => p.map((n) => (n.id === id ? { ...n, unread: false } : n))); if (user) apiMarkRead(id).catch(() => {}); }}
+              onClearAll={() => { setNotifs([]); if (user) apiClearAllNotifs().catch(() => {}); toast("All notifications deleted.", "info"); }}
+            />
+          } />
           <Route path="/about" element={<AboutPage />} />
           <Route path="*" element={
             <div style={{ textAlign: "center", padding: "80px 20px", color: "var(--mut)" }}>
@@ -254,7 +266,7 @@ export default function App() {
       <MobileDrawer
         open={drawerOpen} onClose={() => setDrawerOpen(false)}
         page={page} onNav={handleNav}
-        user={user} onLogout={handleLogout}
+        user={user} onLogin={openLogin} onLogout={handleLogout}
         onSwitchUniversity={handleSwitchUniversity}
         toggleTheme={toggleTheme} theme={theme} unread={unread}
       />

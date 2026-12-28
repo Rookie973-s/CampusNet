@@ -120,7 +120,8 @@ export async function apiRequest(path, opts = {}) {
 
   const headers = { "X-University": getSelectedUniversity() };
   if (!isForm) headers["Content-Type"] = "application/json";
-  const access = tokenStore.getAccess();
+  const isPublicAuth = /^\/auth\/(login|register|google|refresh|forgot-password|verify-reset|reset-password|verify-email)/i.test(path);
+  const access = !isPublicAuth ? tokenStore.getAccess() : null;
   if (access) headers["Authorization"] = `Bearer ${access}`;
 
   let res;

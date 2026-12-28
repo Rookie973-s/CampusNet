@@ -11,6 +11,7 @@ import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/section_landings.dart';
 import '../../core/widgets/skeleton_widgets.dart';
@@ -246,10 +247,10 @@ class _SugScreenState extends ConsumerState<SugScreen> {
         return ((b['answers'] as num?)?.toInt() ?? 0).compareTo((a['answers'] as num?)?.toInt() ?? 0);
       });
 
-    return RefreshIndicator(
-      color: cn.accent,
+    return CnPullToRefresh(
       onRefresh: _load,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(0, 10, 0, 130),
         children: [
           Padding(

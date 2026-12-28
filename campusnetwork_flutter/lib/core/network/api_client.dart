@@ -189,9 +189,22 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           options.headers['X-University'] = currentSelectedUniversity;
-          final access = await tokens.getAccess();
-          if (access != null && access.isNotEmpty) {
-            options.headers['Authorization'] = 'Bearer $access';
+          final path = options.path;
+          final isPublicAuth = path.contains('/auth/login') ||
+              path.contains('/auth/register') ||
+              path.contains('/auth/google') ||
+              path.contains('/auth/refresh') ||
+              path.contains('/auth/forgot-password') ||
+              path.contains('/auth/verify-reset') ||
+              path.contains('/auth/reset-password') ||
+              path.contains('/auth/verify-email');
+          if (!isPublicAuth) {
+            final access = await tokens.getAccess();
+            if (access != null && access.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $access';
+            }
+          } else {
+            options.headers.remove('Authorization');
           }
           handler.next(options);
         },

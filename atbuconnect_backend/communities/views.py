@@ -12,8 +12,9 @@ from notifications.models import Notification
 from notifications.services import notify
 
 from .models import (
-    Community, CommunityMembership, CommunityPost, CommunityPostBookmark,
-    CommunityPostComment, CommunityPostLike, CommunityPostReport, CommunityPostRepost,
+    Community, CommunityMembership, CommunityPollOption, CommunityPollVote,
+    CommunityPost, CommunityPostBookmark, CommunityPostComment, CommunityPostLike,
+    CommunityPostReport, CommunityPostRepost,
 )
 from .serializers import (
     CommunityMemberSerializer, CommunityPostCommentSerializer,
@@ -468,3 +469,23 @@ class CommunityPostViewSet(viewsets.GenericViewSet):
             return Response({"detail": "Please provide a brief reason for your report."}, status=400)
         CommunityPostReport.objects.create(post=post, reporter=request.user, reason=reason)
         return Response({"detail": "Report submitted for review."}, status=201)
+
+    @action(detail=True, methods=["post"], url_path="poll-vote")
+    def poll_vote(self, request, pk=None):
+        """Vote (or switch vote) on a community post poll."""
+        if not request.user.is_authenticated:
+            return Response({"detail": "Sign in to vote in polls."}, status=401)
+        post = self.get_object()
+        option_id = request.data.get("option_id")
+        opt = get_object_or_404(CommunityPollOption, pk=option_id, post=post)
+        CommunityPollVote.objects.update_or_create(
+            post=post,
+            user=request.user,
+            defaults={"option": opt},
+        )
+        ser = CommunityPostSerializer(post, context={"request": request})
+        return Response({
+            "poll_options": ser.get_poll_options(post),
+            "poll_total_votes": ser.get_poll_total_votes(post),
+            "my_poll_option": opt.id,
+        })

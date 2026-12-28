@@ -135,13 +135,14 @@ export async function getQuestion(id) {
   return flattenQuestion(data);
 }
 
-export async function createQuestion({ title = "", body, bodyHtml = "", tags, department, images = [], video = null, onProgress, signal }) {
+export async function createQuestion({ title = "", body, bodyHtml = "", tags, department, images = [], video = null, pollOptions = [], onProgress, signal }) {
   const form = new FormData();
   form.append("title", (title || "").trim());
   form.append("body", body);
   if (bodyHtml) form.append("body_html", bodyHtml);
   if (department) form.append("department", department);
   (tags || []).forEach((t) => form.append("tags", t));
+  (pollOptions || []).map((s) => String(s || "").trim()).filter(Boolean).forEach((opt) => form.append("poll_options", opt));
   images.forEach((f) => form.append("images", f));
   if (video) form.append("video", video);
   const data = await apiUpload("/questions/", form, { onProgress, signal });

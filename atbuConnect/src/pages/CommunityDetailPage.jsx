@@ -3,17 +3,19 @@ import { useNavigate, useParams } from "react-router-dom";
 import useSeo from "../hooks/useSeo";
 import { UNIVERSITIES } from "../university";
 import Ic from "../components/Ic";
-import { Modal, Skel } from "../components/ui/shared";
+import { Modal, Skel, BackToTop } from "../components/ui/shared";
+import PullToRefresh from "../components/ui/PullToRefresh";
 import UserAvatar, { AvatarStack } from "../components/ui/UserAvatar";
 import VerifiedBadge from "../components/ui/VerifiedBadge";
 import RichTextView from "../components/ui/RichTextView";
 import RichComposer, { markupToHtml, stripMarkup } from "../components/ui/RichComposer";
 import AuthorPopover from "../components/feed/AuthorPopover";
+import QuickAskModal from "../modals/QuickAskModal";
 import {
   COMMUNITY_CATEGORIES, getCommunity, updateCommunity, followCommunity, unfollowCommunity, updateCommunityNotifs,
-  listCommunityPosts, createCommunityPost, likeCommunityPost, repostCommunityPost, undoRepostCommunityPost,
+  listCommunityPosts, likeCommunityPost, repostCommunityPost, undoRepostCommunityPost,
   bookmarkCommunityPost, deleteCommunityPost, listCommunityPostComments, createCommunityPostComment,
-  reportCommunityPost, listCommunityMembers, setCommunityRole,
+  reportCommunityPost, listCommunityMembers, setCommunityRole, voteCommunityPoll,
 } from "../api/communities";
 
 function CommunityPostCard({ post, communityVisibility, user, onLogin, toast, onDeleted, onOpenProfile, onOpenMention }) {
@@ -30,6 +32,19 @@ function CommunityPostCard({ post, communityVisibility, user, onLogin, toast, on
   const [cDraft, setCDraft] = useState("");
   const [cBusy, setCBusy] = useState(false);
   const [cCount, setCCount] = useState(post.comments_count || 0);
+  const [pollState, setPollState] = useState({
+    options: post.poll_options || [],
+    total: post.poll_total_votes || 0,
+    myOpt: post.my_poll_option ?? null,
+  });
+
+  const handleVotePoll = async (optId) => {
+    if (!user) { onLogin("vote in polls"); return; }
+    try {
+      const res = await voteCommunityPoll(post.id, optId);
+      setPollState({ options: res.poll_options || [], total: res.poll_total_votes || 0, myOpt: res.my_poll_option });
+    } catch (e) { toast(e.message || "Could not record vote.", "error"); }
+  };
 
   const toggleLike = async () => {
     if (!user) { onLogin("like community posts"); return; }
@@ -156,6 +171,52 @@ function CommunityPostCard({ post, communityVisibility, user, onLogin, toast, on
       {post.image_url && (
         <div style={{ marginTop: 12, borderRadius: 14, overflow: "hidden", background: "var(--surfH)" }}>
           <img src={post.image_url} alt={post.title || "Community post media"} style={{ width: "100%", maxHeight: 440, objectFit: "contain" }} loading="lazy" />
+        </div>
+      )}
+
+      {pollState.options.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "12px 0 4px" }}>
+          {pollState.options.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleVotePoll(opt.id)}
+              className="cn-press"
+              style={{
+                position: "relative",
+                overflow: "hidden",
+                textAlign: "left",
+                padding: "10px 14px",
+                borderRadius: 12,
+                border: opt.voted ? "1.5px solid var(--accent)" : "1px solid var(--brd)",
+                background: "var(--surfH)",
+                color: "var(--txt)",
+                cursor: "pointer",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                fontWeight: opt.voted ? 700 : 500,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: `${opt.percent || 0}%`,
+                  background: opt.voted ? "rgba(59,130,246,.22)" : "rgba(148,163,184,.14)",
+                  transition: "width .3s ease",
+                  pointerEvents: "none",
+                }}
+              />
+              <span style={{ position: "relative", zIndex: 1 }}>{opt.text}</span>
+              <span style={{ position: "relative", zIndex: 1, fontSize: 12, fontWeight: 700, color: opt.voted ? "var(--accent)" : "var(--mut)" }}>
+                {opt.percent || 0}% ({opt.votes || 0})
+              </span>
+            </button>
+          ))}
+          <div style={{ fontSize: 12, color: "var(--mut)" }}>
+            {pollState.total} {pollState.total === 1 ? "vote" : "votes"} · Tap an option to vote
+          </div>
         </div>
       )}
 
@@ -288,16 +349,12 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
   const [editForm, setEditForm] = useState({ name: "", description: "", category: "Campus Life", rules: "", avatar: null, cover: null });
   const [editBusy, setEditBusy] = useState(false);
 
-  // Admin publisher composer
-  const [postTitle, setPostTitle] = useState("");
-  const [postBody, setPostBody] = useState("");
-  const [postImg, setPostImg] = useState(null);
-  const [postImportant, setPostImportant] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  // Admin floating composer modal
+  const [composerOpen, setComposerOpen] = useState(false);
 
   const loadAll = useCallback(() => {
     setLoading(true);
-    Promise.all([getCommunity(slug), listCommunityPosts(slug, { sort, tab })])
+    return Promise.all([getCommunity(slug), listCommunityPosts(slug, { sort, tab })])
       .then(([c, p]) => { setComm(c); setPosts(p.results); })
       .catch(() => { toast("Community not found.", "error"); navigate("/communities"); })
       .finally(() => setLoading(false));
@@ -320,25 +377,6 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
       setComm((p) => ({ ...p, notif_level: res.notif_level }));
       toast("Notification preference saved.", "success");
     } catch (e) { toast(e.message || "Could not save preference.", "error"); }
-  };
-
-  const publishPost = async () => {
-    const plain = stripMarkup(postBody).trim();
-    if (!plain) { toast("Write your post content first.", "error"); return; }
-    setPublishing(true);
-    try {
-      const created = await createCommunityPost(comm.slug, {
-        title: postTitle.trim(),
-        body: plain,
-        bodyHtml: markupToHtml(postBody.trim()),
-        isImportant: postImportant,
-        image: postImg,
-      });
-      setPosts((prev) => [created, ...prev]);
-      setPostTitle(""); setPostBody(""); setPostImg(null); setPostImportant(false);
-      toast("Published to community!", "success");
-    } catch (e) { toast(e.message || "Could not publish post.", "error"); }
-    finally { setPublishing(false); }
   };
 
   const openMembers = async () => {
@@ -377,6 +415,7 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
   const tabIndex = tab === "activity" ? 0 : tab === "posts" ? 1 : 2;
 
   return (
+    <PullToRefresh topOffset={60} onRefresh={loadAll}>
     <div className="comm-page">
       {/* §10 Channel Head Redesign ("Channel Head" reference) */}
       <section className="raised ch-head fu">
@@ -556,34 +595,11 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
 
       <div className="pf-grid">
         <div style={{ minWidth: 0 }}>
-          {/* Channel-style publishing: ONLY visible to authorized owners/admins/moderators */}
-          {comm.can_publish ? (
-            <div className="raised" style={{ padding: 18, marginBottom: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
-                <strong style={{ fontSize: 15 }}>Publish Official Community Post</strong>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--mut)", cursor: "pointer" }}>
-                  <input type="checkbox" checked={postImportant} onChange={(e) => setPostImportant(e.target.checked)} />
-                  Mark as Important Announcement
-                </label>
-              </div>
-              <input className="inp" style={{ height: 42, marginBottom: 10 }} placeholder="Optional post headline…" value={postTitle} onChange={(e) => setPostTitle(e.target.value)} />
-              <RichComposer
-                value={postBody}
-                onChange={setPostBody}
-                placeholder={`Share an update with ${comm.name} followers…`}
-                allowImage
-                image={postImg}
-                onImageChange={setPostImg}
-                submitLabel="Publish"
-                submitting={publishing}
-                onSubmit={publishPost}
-                minHeight={84}
-              />
-            </div>
-          ) : (
+          {/* Channel-style info banner for followers (admins post via the floating + button) */}
+          {!comm.can_publish && (
             <div className="raised" style={{ padding: "12px 16px", marginBottom: 16, fontSize: 13, color: "var(--mut)", display: "flex", alignItems: "center", gap: 8 }}>
               <Ic n="info" s={15} c="var(--accent)" />
-              <span>Channel mode: Community administrators publish official posts here. Followers can like, comment, and join the discussion below each post.</span>
+              <span>Channel mode: Community administrators publish official posts here. Followers can like, comment, vote on polls, and join the discussion below each post.</span>
             </div>
           )}
 
@@ -601,7 +617,7 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
             <div className="raised lib-empty">
               <Ic n="msg" s={34} c="var(--faint)" />
               <h3>No posts yet</h3>
-              <p>{comm.can_publish ? "Publish the first announcement above!" : "Check back soon for updates from the community admins."}</p>
+              <p>{comm.can_publish ? "Tap the + button to publish a post or poll!" : "Check back soon for updates from the community admins."}</p>
             </div>
           ) : (
             posts.map((p) => (
@@ -740,6 +756,27 @@ export default function CommunityDetailPage({ user, onLogin, toast }) {
           onClose={() => setProfileTarget(null)}
         />
       )}
+
+      <BackToTop
+        onAsk={comm.can_publish ? () => setComposerOpen(true) : null}
+        askLabel="Post"
+        topLabel="Back to top"
+      />
+
+      {composerOpen && comm.can_publish && (
+        <QuickAskModal
+          community={comm}
+          user={user}
+          onLogin={onLogin}
+          toast={toast}
+          onClose={() => setComposerOpen(false)}
+          onPosted={(created) => {
+            setPosts((prev) => [created, ...prev]);
+            setComm((p) => (p ? { ...p, posts_count: (p.posts_count || 0) + 1 } : p));
+          }}
+        />
+      )}
     </div>
+    </PullToRefresh>
   );
 }

@@ -78,14 +78,13 @@ class ClayDecorations {
           blurRadius: blurMain * 0.36,
           offset: const Offset(0, 3),
         ),
-        // Top-left clay catchlight
-        BoxShadow(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.045)
-              : Colors.white.withValues(alpha: 0.95),
-          blurRadius: 8,
-          offset: const Offset(-3, -3),
-        ),
+        // Top-left clay catchlight (light mode only — dark mode relies on crisp SoftSurface rim)
+        if (!isDark)
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.95),
+            blurRadius: 8,
+            offset: const Offset(-3, -3),
+          ),
       ],
     );
   }
@@ -160,13 +159,12 @@ class ClayDecorations {
           spreadRadius: -2,
           offset: const Offset(0, 6),
         ),
-        BoxShadow(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.035)
-              : Colors.white.withValues(alpha: 0.95),
-          blurRadius: 6,
-          offset: const Offset(-2, -2),
-        ),
+        if (!isDark)
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.95),
+            blurRadius: 6,
+            offset: const Offset(-2, -2),
+          ),
       ],
     );
   }

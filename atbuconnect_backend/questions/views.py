@@ -236,6 +236,22 @@ class QuestionViewSet(viewsets.ModelViewSet):
             mult += 0.55
         return base * mult
 
+    def _serialize_comm_poll_options(self, cp, request):
+        opts = list(cp.poll_options.all())
+        if not opts:
+            return []
+        total = cp.poll_votes.count()
+        u = request.user if request.user.is_authenticated else None
+        my_opt_id = None
+        if u:
+            my_opt_id = cp.poll_votes.filter(user=u).values_list("option_id", flat=True).first()
+        out = []
+        for o in opts:
+            c = o.votes.count()
+            pct = round((c / total) * 100) if total else 0
+            out.append({"id": o.id, "text": o.text, "votes": c, "percent": pct, "voted": o.id == my_opt_id})
+        return out
+
     def _serialize_community_post_as_feed_item(self, cp, request, repost=None):
         """Adapt a public CommunityPost (or a public CommunityPostRepost) into the standard Feed item schema."""
         from .serializers import human_time
@@ -303,9 +319,13 @@ class QuestionViewSet(viewsets.ModelViewSet):
             "can_delete": False,
             "can_edit": False,
             "delete_deadline": None,
-            "poll_options": [],
-            "poll_total_votes": 0,
-            "my_poll_option": None,
+            "poll_options": self._serialize_comm_poll_options(cp, request),
+            "poll_total_votes": cp.poll_votes.count() if cp.poll_options.exists() else 0,
+            "my_poll_option": (
+                cp.poll_votes.filter(user=request.user).values_list("option_id", flat=True).first()
+                if request.user.is_authenticated and cp.poll_options.exists()
+                else None
+            ),
             "created_at": (repost.created_at if repost is not None else cp.created_at).isoformat(),
             "edited_at": cp.edited_at.isoformat() if cp.edited_at else None,
             "is_community_post": True,

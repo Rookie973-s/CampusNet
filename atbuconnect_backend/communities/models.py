@@ -182,3 +182,27 @@ class CommunityPostReport(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class CommunityPollOption(models.Model):
+    """Optional poll choice attached to a CommunityPost."""
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name="poll_options")
+    text = models.CharField(max_length=140)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"CommunityPollOption({self.post_id}): {self.text[:30]}"
+
+
+class CommunityPollVote(models.Model):
+    """One vote per user per community poll post."""
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name="poll_votes")
+    option = models.ForeignKey(CommunityPollOption, on_delete=models.CASCADE, related_name="votes")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="community_poll_votes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("post", "user")

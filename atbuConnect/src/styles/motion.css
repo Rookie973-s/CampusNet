@@ -424,6 +424,26 @@ a.btn:active,
   align-items: center;
 }
 
+/* ── Elastic Arch Pull-to-Refresh (Antigravity-style CampusNetwork logo breathing pulse) ── */
+html, body {
+  overscroll-behavior-y: contain;
+}
+
+@keyframes cnPtrBreath {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+    filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.36));
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.08);
+    filter: drop-shadow(0 0 18px rgba(59, 130, 246, 0.65));
+  }
+}
+
+.cn-ptr-logo--spin {
+  animation: cnPtrBreath 1.1s ease-in-out infinite;
+}
+
 /* ── Reduced Motion accessibility (§3) ── */
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -447,7 +467,8 @@ a.btn:active,
   .cn-reveal,
   .cn-action-btn__sheen,
   .cn-action-btn__orb,
-  .cn-action-btn__check {
+  .cn-action-btn__check,
+  .cn-ptr-logo--spin {
     animation-duration: 120ms !important;
     transition-duration: 120ms !important;
     transform: none !important;

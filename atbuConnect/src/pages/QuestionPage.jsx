@@ -11,7 +11,7 @@ import AdCard from '../components/ads/AdCard';
 import QuickAskModal from '../modals/QuickAskModal';
 import {
   getQuestion, listQuestionComments, answerQuestion, likeQuestion,
-  voteAnswer, deleteAnswer, reportAnswer,
+  voteAnswer, deleteAnswer, reportAnswer, votePoll,
 } from '../api/questions';
 import { serveAds } from '../api/ads';
 import { normalizeMediaUrl } from '../api/client';
@@ -427,6 +427,63 @@ function QuestionPage({ q: initial, onBack, user, onLogin, toast }) {
         <h1 style={{ fontSize: "clamp(20px,3vw,25px)", lineHeight: 1.32, marginBottom: 12 }}>{q.title}</h1>
         <RichTextView body={q.body} bodyHtml={q.bodyHtml} onMention={openMention} style={{ fontSize: 15, color: "var(--mut)", lineHeight: 1.75, marginBottom: 16 }} />
         <MediaGrid media={q.media || []} title={q.title} />
+
+        {(q.pollOptions || []).length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "12px 0 16px" }}>
+            {q.pollOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="cn-press"
+                onClick={async () => {
+                  if (!user) { onLogin("vote in polls"); return; }
+                  try {
+                    const res = await votePoll(q.id, opt.id);
+                    setQ((prev) => ({
+                      ...prev,
+                      pollOptions: res.poll_options || [],
+                      pollTotalVotes: res.poll_total_votes || 0,
+                      myPollOption: res.my_poll_option,
+                    }));
+                  } catch (e) { toast && toast(e.message || "Could not record vote.", "error"); }
+                }}
+                style={{
+                  position: "relative",
+                  overflow: "hidden",
+                  textAlign: "left",
+                  padding: "11px 14px",
+                  borderRadius: 12,
+                  border: opt.voted ? "1.5px solid var(--accent)" : "1px solid var(--brd)",
+                  background: "var(--surfH)",
+                  color: "var(--txt)",
+                  cursor: "pointer",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  fontWeight: opt.voted ? 700 : 500,
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: `${opt.percent || 0}%`,
+                    background: opt.voted ? "rgba(59,130,246,.22)" : "rgba(148,163,184,.14)",
+                    transition: "width .3s ease",
+                    pointerEvents: "none",
+                  }}
+                />
+                <span style={{ position: "relative", zIndex: 1 }}>{opt.text}</span>
+                <span style={{ position: "relative", zIndex: 1, fontSize: 12, fontWeight: 700, color: opt.voted ? "var(--accent)" : "var(--mut)" }}>
+                  {opt.percent || 0}% ({opt.votes || 0})
+                </span>
+              </button>
+            ))}
+            <div style={{ fontSize: 12, color: "var(--mut)" }}>
+              {q.pollTotalVotes || 0} {(q.pollTotalVotes || 0) === 1 ? "vote" : "votes"} · Tap an option to vote
+            </div>
+          </div>
+        )}
 
         {q.tags && q.tags.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "14px 0 18px" }}>

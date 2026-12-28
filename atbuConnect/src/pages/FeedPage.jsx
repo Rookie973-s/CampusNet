@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import T from '../tokens';
 import Ic from '../components/Ic';
 import { Skel, Modal } from '../components/ui/shared';
+import PullToRefresh from '../components/ui/PullToRefresh';
 import QuestionCard from '../components/feed/QuestionCard';
 import AuthorPopover from '../components/feed/AuthorPopover';
 import AdCard from '../components/ads/AdCard';
@@ -137,6 +138,9 @@ function FeedPage({ user, onLogin, toast, onViewQ }) {
   const [editing, setEditing] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [newPostsCount, setNewPostsCount] = useState(0);
+  const latestKnownIdRef = useRef(0);
+  const seenKeysRef = useRef(new Set());
   const req = useRef(0);
 
   useEffect(() => {
@@ -147,11 +151,34 @@ function FeedPage({ user, onLogin, toast, onViewQ }) {
 
   const loadFeed = (pg = 1) => {
     const id = ++req.current;
-    if (pg === 1) { setLoading(true); setError(false); } else setLoadingMore(true);
-    listQuestionsPage({ filter, topic: topicF, discovery, page: pg })
+    if (pg === 1) { setLoading(true); setError(false); setNewPostsCount(0); } else setLoadingMore(true);
+    return listQuestionsPage({ filter, topic: topicF, discovery, page: pg })
       .then(({ items, hasMore: more, count }) => {
         if (id !== req.current) return;
-        setQs((p) => (pg === 1 ? items : [...p, ...items]));
+        setQs((p) => {
+          const merged = pg === 1 ? items : [...p, ...items];
+          const keys = new Set(seenKeysRef.current);
+          let maxId = latestKnownIdRef.current;
+          merged.forEach((it) => {
+            keys.add(it.feedKey || `q-${it.id}`);
+            if (!it.isCommunityPost && Number(it.id) > maxId) maxId = Number(it.id);
+          });
+          seenKeysRef.current = keys;
+          latestKnownIdRef.current = maxId;
+          return merged;
+        });
+        if (pg === 1 && filter !== "Most Recent") {
+          listQuestionsPage({ filter: "Most Recent", topic: topicF, page: 1 })
+            .then(({ items: newest }) => {
+              let maxId = latestKnownIdRef.current;
+              newest.forEach((it) => {
+                seenKeysRef.current.add(it.feedKey || `q-${it.id}`);
+                if (!it.isCommunityPost && Number(it.id) > maxId) maxId = Number(it.id);
+              });
+              latestKnownIdRef.current = maxId;
+            })
+            .catch(() => {});
+        }
         if (pg === 1 && topicF === "All" && !discovery && filter !== "Answered") {
           setTotalQuestions(count);
         }
@@ -162,7 +189,45 @@ function FeedPage({ user, onLogin, toast, onViewQ }) {
       .finally(() => { if (id === req.current) { setLoading(false); setLoadingMore(false); } });
   };
 
-  useEffect(() => { loadFeed(1); }, [filter, topicF, discovery, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    latestKnownIdRef.current = 0;
+    seenKeysRef.current = new Set();
+    setNewPostsCount(0);
+    loadFeed(1);
+  }, [filter, topicF, discovery, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // X-style live background check for new posts (pauses when tab is hidden)
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      if (latestKnownIdRef.current <= 0 && seenKeysRef.current.size === 0) return;
+      listQuestionsPage({ filter: "Most Recent", topic: topicF, page: 1 })
+        .then(({ items }) => {
+          let newer = 0;
+          for (const it of items) {
+            const k = it.feedKey || `q-${it.id}`;
+            if (!seenKeysRef.current.has(k)) {
+              if (!it.isCommunityPost && Number(it.id) > latestKnownIdRef.current) newer += 1;
+              else if (it.isCommunityPost) newer += 1;
+            }
+          }
+          if (newer > 0) setNewPostsCount(newer);
+        })
+        .catch(() => {});
+    };
+    const timer = window.setInterval(check, 25000);
+    return () => window.clearInterval(timer);
+  }, [topicF]);
+
+  const handleJumpToNewPosts = () => {
+    setNewPostsCount(0);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (filter !== "Most Recent") {
+      setFilter("Most Recent");
+    } else {
+      loadFeed(1);
+    }
+  };
   useEffect(() => {
     listDepartments().then(setDepts).catch(() => {});
     listTrendingTopics().then(setTrendingTopics).catch(() => {});
@@ -262,7 +327,47 @@ function FeedPage({ user, onLogin, toast, onViewQ }) {
   };
 
   return (
+    <PullToRefresh topOffset={60} onRefresh={() => loadFeed(1)}>
     <div style={{ display: "flex", gap: 24, width: "100%", minWidth: 0, maxWidth: 1280, margin: "0 auto", padding: "18px clamp(14px,2.5vw,28px) 28px" }} className="feed-wrap">
+      {newPostsCount > 0 && (
+        <div
+          style={{
+            position: "fixed",
+            top: "calc(env(safe-area-inset-top, 0px) + 74px)",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 950,
+            pointerEvents: "auto",
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleJumpToNewPosts}
+            className="cn-press"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              padding: "9px 18px",
+              borderRadius: 999,
+              border: "none",
+              background: "var(--accent)",
+              color: "#fff",
+              fontWeight: 800,
+              fontSize: 13,
+              cursor: "pointer",
+              boxShadow: "0 10px 26px rgba(37,99,235,.40), 0 3px 10px rgba(0,0,0,.22)",
+              animation: "slideDown .24s var(--ease-liquid) both",
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="12" y1="19" x2="12" y2="5" />
+              <polyline points="5 12 12 5 19 12" />
+            </svg>
+            <span>{newPostsCount} new {newPostsCount === 1 ? "post" : "posts"}</span>
+          </button>
+        </div>
+      )}
       <aside className="lsb">
         <LeftSidebarTopics topicF={topicF} setTopicF={setTopicF} depts={depts} stats={stats} />
       </aside>
@@ -424,6 +529,7 @@ function FeedPage({ user, onLogin, toast, onViewQ }) {
         </Modal>
       )}
     </div>
+    </PullToRefresh>
   );
 }
 

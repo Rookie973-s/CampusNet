@@ -16,7 +16,9 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/widgets/cn_avatar.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/form_templates.dart';
+import '../../core/widgets/morph_menu.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/rich_mention_text.dart';
 import '../../core/widgets/section_landings.dart';
@@ -271,10 +273,10 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
           ],
         ],
       ),
-      body: RefreshIndicator(
-        color: cn.accent,
+      body: CnPullToRefresh(
         onRefresh: _load,
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
           children: [
             // Search input (COMMUNITIES reference)
@@ -621,6 +623,7 @@ class CommunityDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
+  final _fabKey = GlobalKey();
   Map<String, dynamic>? _comm;
   List<Map<String, dynamic>> _posts = [];
   String _tab = 'activity'; // activity | posts | likes
@@ -904,6 +907,173 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
     );
   }
 
+  Future<void> _votePostPoll(Map<String, dynamic> post, int optionId) async {
+    if (ref.read(authProvider).user == null) {
+      showAuthSheet(context);
+      return;
+    }
+    final postId = (post['id'] as num?)?.toInt();
+    if (postId == null) return;
+    HapticFeedback.selectionClick();
+    try {
+      final res = await ref.read(apiClientProvider).dio.post(
+            '/community-posts/$postId/poll-vote/',
+            data: {'option_id': optionId},
+          );
+      if (mounted && res.data is Map) {
+        setState(() {
+          post['poll_options'] = res.data['poll_options'];
+          post['poll_total_votes'] = res.data['poll_total_votes'];
+          post['my_poll_option'] = res.data['my_poll_option'];
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+      }
+    }
+  }
+
+  void _openAdminFabMenu() {
+    HapticFeedback.lightImpact();
+    showMorphMenu(
+      context: context,
+      triggerKey: _fabKey,
+      header: 'Publish to ${_comm?['name'] ?? 'Community'}',
+      menuWidth: 224,
+      triggerRadius: 28,
+      panelRadius: 22,
+      items: [
+        MorphMenuItem(
+          label: 'New Post',
+          subtitle: 'Announcement or photo',
+          icon: Icons.edit_note_rounded,
+          iconColor: context.cn.accent,
+          onTap: _openPublishPost,
+        ),
+        MorphMenuItem(
+          label: 'Create Poll',
+          subtitle: '2–6 voting choices',
+          icon: Icons.bar_chart_rounded,
+          iconColor: context.cn.success,
+          onTap: _openPublishPoll,
+        ),
+      ],
+    );
+  }
+
+  void _openPublishPoll() {
+    final qCtrl = TextEditingController();
+    final opts = <TextEditingController>[
+      TextEditingController(text: 'Yes'),
+      TextEditingController(text: 'No'),
+      TextEditingController(),
+    ];
+    bool important = false;
+    bool busy = false;
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final cn = ctx.cn;
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: CurvedGreenFormSheet(
+              title: 'Create Community Poll',
+              subtitle: 'Ask members to vote on a topic',
+              headerHeight: 118,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SageInputField(
+                    controller: qCtrl,
+                    hint: 'e.g. Should we hold a meetup this Friday?',
+                    icon: Icons.help_outline_rounded,
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Poll Options (2–6)', style: TextStyle(color: cn.textMuted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  const SizedBox(height: 6),
+                  for (int i = 0; i < opts.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SageInputField(
+                              controller: opts[i],
+                              hint: 'Option ${i + 1}',
+                              icon: Icons.radio_button_unchecked_rounded,
+                            ),
+                          ),
+                          if (opts.length > 2)
+                            IconButton(
+                              icon: Icon(Icons.delete_outline_rounded, color: cn.danger, size: 20),
+                              onPressed: () => setS(() => opts.removeAt(i).dispose()),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (opts.length < 6)
+                    TextButton.icon(
+                      onPressed: () => setS(() => opts.add(TextEditingController())),
+                      icon: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Add option'),
+                    ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Mark as Important'),
+                    value: important,
+                    onChanged: (v) => setS(() => important = v),
+                  ),
+                  const SizedBox(height: 10),
+                  ForestPillButton(
+                    label: busy ? 'Publishing...' : 'Publish Poll',
+                    onTap: busy
+                        ? null
+                        : () async {
+                            final q = qCtrl.text.trim();
+                            final choices = opts.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+                            if (q.isEmpty || choices.length < 2) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Enter a poll question and at least 2 options.')),
+                              );
+                              return;
+                            }
+                            setS(() => busy = true);
+                            try {
+                              await ref.read(apiClientProvider).dio.post(
+                                    '/communities/${widget.slug}/posts/',
+                                    data: {
+                                      'title': q,
+                                      'body': q,
+                                      'is_important': important,
+                                      'poll_options': choices,
+                                    },
+                                  );
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              _load();
+                            } catch (e) {
+                              setS(() => busy = false);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseApiError(e))));
+                              }
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openPublishPost() {
     final titleCtrl = TextEditingController();
     final bodyCtrl = TextEditingController();
@@ -1132,14 +1302,30 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
 
     return Scaffold(
       backgroundColor: cn.bg,
+      floatingActionButton: (!_loading && comm != null && canPublish)
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: LiquidTap(
+                onTap: _openAdminFabMenu,
+                child: Container(
+                  key: _fabKey,
+                  width: 58,
+                  height: 58,
+                  decoration: ClayDecorations.button(context, color: cn.accent, radius: 999),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+                ),
+              ),
+            )
+          : null,
       body: _loading
           ? const SafeArea(child: Padding(padding: EdgeInsets.all(16), child: FeedSkeletonList(count: 3)))
           : _error != null || comm == null
               ? SafeArea(child: Center(child: Text(_error ?? 'Community not found', style: TextStyle(color: cn.danger))))
-              : RefreshIndicator(
-                  color: cn.accent,
+              : CnPullToRefresh(
                   onRefresh: _load,
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 48),
                     children: [
                       // §10 Channel Head Redesign ("Channel Head" reference)
@@ -1483,6 +1669,7 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
                                     onRepost: () => _openRepostSheet(p),
                                     onBookmark: () => _togglePostBookmark(p),
                                     onMore: () => _openPostMore(p),
+                                    onVotePoll: (optId) => _votePostPoll(p, optId),
                                   ),
                                 ),
                             ],
@@ -1508,6 +1695,7 @@ class _ClayCommunityPostCard extends StatelessWidget {
     required this.onRepost,
     required this.onBookmark,
     required this.onMore,
+    required this.onVotePoll,
   });
 
   final Map<String, dynamic> post;
@@ -1518,6 +1706,7 @@ class _ClayCommunityPostCard extends StatelessWidget {
   final VoidCallback onRepost;
   final VoidCallback onBookmark;
   final VoidCallback onMore;
+  final ValueChanged<int> onVotePoll;
 
   @override
   Widget build(BuildContext context) {
@@ -1664,6 +1853,79 @@ class _ClayCommunityPostCard extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorWidget: (_, __, ___) => const SizedBox.shrink(),
                 ),
+              ),
+            ],
+            if (post['poll_options'] is List && (post['poll_options'] as List).isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...((post['poll_options'] as List).whereType<Map>().map((rawOpt) {
+                final optId = (rawOpt['id'] as num?)?.toInt() ?? 0;
+                final text = (rawOpt['text'] ?? '').toString();
+                final pct = ((rawOpt['percent'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0);
+                final votes = (rawOpt['votes'] as num?)?.toInt() ?? 0;
+                final voted = rawOpt['voted'] == true;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: CnPressable(
+                    onTap: () => onVotePoll(optId),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: voted ? accentColor : (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.10)),
+                            width: voted ? 1.5 : 1.0,
+                          ),
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: pct / 100.0,
+                                child: Container(
+                                  color: voted
+                                      ? accentColor.withValues(alpha: isDark ? 0.28 : 0.18)
+                                      : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06)),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      text,
+                                      style: TextStyle(
+                                        color: cn.textPrimary,
+                                        fontSize: 13.5,
+                                        fontWeight: voted ? FontWeight.w800 : FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${pct.round()}% ($votes)',
+                                    style: TextStyle(
+                                      color: voted ? accentColor : cn.textMuted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              })),
+              Text(
+                '${(post['poll_total_votes'] as num?)?.toInt() ?? 0} ${((post['poll_total_votes'] as num?)?.toInt() ?? 0) == 1 ? 'vote' : 'votes'} · Tap an option to vote',
+                style: TextStyle(fontSize: 11.5, color: cn.textMuted),
               ),
             ],
             const SizedBox(height: 12),

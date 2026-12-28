@@ -13,6 +13,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/university/university_provider.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/living_controls.dart';
 import '../../core/widgets/morph_menu.dart';
 import '../../core/widgets/morphism_widgets.dart';
@@ -236,7 +237,10 @@ class FeedNotifier extends StateNotifier<FeedState> {
 
   Future<void> votePoll(QuestionItem q, int optionId) async {
     try {
-      final res = await _api.dio.post('/questions/${q.id}/vote-poll/', data: {'option_id': optionId});
+      final path = q.isCommunityPost
+          ? '/community-posts/${q.communityPostId ?? q.id}/poll-vote/'
+          : '/questions/${q.id}/vote-poll/';
+      final res = await _api.dio.post(path, data: {'option_id': optionId});
       final opts = (res.data['poll_options'] as List? ?? [])
           .whereType<Map>()
           .map((e) => PollOptionItem.fromJson(Map<String, dynamic>.from(e)))
@@ -283,11 +287,36 @@ final feedProvider = StateNotifierProvider<FeedNotifier, FeedState>(
 /// - NO heavy rectangular borders around posts; separated by crisp 0.5dp dividers
 /// - NO white divider line between post content and action row
 /// - Globally clickable UserIdentity + Shield SUG badge + Multi-campaign rotated Ads
-class FeedScreen extends ConsumerWidget {
+class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FeedScreen> createState() => _FeedScreenState();
+}
+
+class _FeedScreenState extends ConsumerState<FeedScreen> {
+  final ScrollController _scrollCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _jumpToNewPosts() {
+    HapticFeedback.lightImpact();
+    if (_scrollCtrl.hasClients) {
+      _scrollCtrl.animateTo(
+        0,
+        duration: const Duration(milliseconds: 340),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    ref.read(feedProvider.notifier).load(filter: 'Most Recent');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.cn;
     final feed = ref.watch(feedProvider);
     final deptsAsync = ref.watch(departmentsProvider);
@@ -305,15 +334,15 @@ class FeedScreen extends ConsumerWidget {
 
     return Stack(
       children: [
-        RefreshIndicator(
-          color: c.accent,
-          backgroundColor: c.surface,
-          edgeOffset: 68,
+        CnPullToRefresh(
+          topOffset: 62,
           onRefresh: () => Future.wait([
             ref.read(departmentsProvider.notifier).load(force: true),
             ref.read(feedProvider.notifier).load(),
           ]),
           child: ListView.builder(
+            controller: _scrollCtrl,
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(top: 68, bottom: 120),
             itemCount: feed.loading ? 1 : (feed.items.isEmpty ? 2 : feed.items.length + 1),
             itemBuilder: (context, index) {
@@ -460,25 +489,48 @@ class FeedScreen extends ConsumerWidget {
           ),
         ),
 
-        // Live "N new posts" pill (never jumps scroll automatically!)
+        // X-style floating "↑ N new posts" pill — smoothly scrolls back to top & refreshes
         if (feed.newPostsCount > 0)
           Positioned(
-            top: 72,
+            top: 74,
             left: 0,
             right: 0,
             child: Center(
-              child: LiquidTap(
-                onTap: () => ref.read(feedProvider.notifier).load(filter: 'Most Recent'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(99),
-                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 4))],
-                  ),
-                  child: Text(
-                    '↑ ${feed.newPostsCount} new post${feed.newPostsCount == 1 ? '' : 's'}',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: CnMotion.duration(context, const Duration(milliseconds: 240)),
+                curve: Curves.easeOutBack,
+                builder: (_, v, child) => Transform.translate(
+                  offset: Offset(0, -14 * (1 - v)),
+                  child: Opacity(opacity: v.clamp(0.0, 1.0), child: child),
+                ),
+                child: LiquidTap(
+                  onTap: _jumpToNewPosts,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.accent.withValues(alpha: 0.36),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                        const BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${feed.newPostsCount} new post${feed.newPostsCount == 1 ? '' : 's'}',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

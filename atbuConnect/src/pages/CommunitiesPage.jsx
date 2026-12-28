@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Ic from "../components/Ic";
 import { Modal, Skel } from "../components/ui/shared";
+import PullToRefresh from "../components/ui/PullToRefresh";
 import { CommunitiesLanding, useSectionLanding } from "../components/landings/SectionLandings";
 import {
   COMMUNITY_CATEGORIES, listCommunities, createCommunity, followCommunity, unfollowCommunity,
@@ -101,7 +102,7 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
     setLoading(true);
     const reqs = [listCommunities({ category, q: search, sort })];
     if (user) reqs.push(listCommunities({ mine: true }));
-    Promise.all(reqs)
+    return Promise.all(reqs)
       .then(([allRes, mineRes]) => {
         setCommunities(allRes.results);
         if (mineRes) setMyComms(mineRes.results);
@@ -162,6 +163,7 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
   }
 
   return (
+    <PullToRefresh topOffset={60} onRefresh={load}>
     <div className="comm-page">
       {/* Header + Search + Create CTA */}
       <header className="comm-header fu">
@@ -373,5 +375,6 @@ export default function CommunitiesPage({ user, onLogin, toast }) {
         </Modal>
       )}
     </div>
+    </PullToRefresh>
   );
 }

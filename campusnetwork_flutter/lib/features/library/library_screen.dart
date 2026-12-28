@@ -15,6 +15,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
 import '../../core/university/university_provider.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/section_landings.dart';
 import '../../core/widgets/skeleton_widgets.dart';
@@ -365,10 +366,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             .where((d) => d['faculty']?.toString() == _faculty || d['faculty_id']?.toString() == _faculty)
             .toList();
 
-    return RefreshIndicator(
-      color: cn.accent,
+    return CnPullToRefresh(
       onRefresh: _init,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 130),
         children: [
           Row(

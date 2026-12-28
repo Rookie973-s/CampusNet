@@ -8,6 +8,7 @@ import '../../core/motion/motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/clay_system.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
@@ -308,19 +309,20 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     return Scaffold(
       backgroundColor: cn.bg,
       appBar: AppBar(title: Text('SUG Chats', style: TextStyle(fontWeight: FontWeight.w900, color: cn.textPrimary))),
-      body: RefreshIndicator(
-        color: cn.accent,
+      body: CnPullToRefresh(
         onRefresh: _loadConvos,
         child: _loading
             ? const ChatsSkeletonList()
             : _convos.isEmpty
                 ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       const SizedBox(height: 120),
                       Center(child: Text('No SUG conversations yet.', style: TextStyle(color: cn.textMuted))),
                     ],
                   )
                 : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(14),
                     itemCount: _convos.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),

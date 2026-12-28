@@ -9,6 +9,7 @@ import MediaGrid from './MediaGrid';
 import ShareFan from './ShareFan';
 import { useI18n } from '../../i18n';
 import { getQuestionLikers, hideQuestion, reportQuestion, votePoll } from '../../api/questions';
+import { voteCommunityPoll } from '../../api/communities';
 
 const clip = { display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" };
 
@@ -66,7 +67,9 @@ export default function QuestionCard({
 
   const handleVotePoll = async (optId) => {
     try {
-      const res = await votePoll(q.id, optId);
+      const res = isComm
+        ? await voteCommunityPoll(q.communityPostId || q.id, optId)
+        : await votePoll(q.id, optId);
       setPollState({ options: res.poll_options || [], total: res.poll_total_votes || 0, myOpt: res.my_poll_option });
     } catch (e) { toast && toast(e.message || "Sign in to vote in polls.", "error"); }
   };

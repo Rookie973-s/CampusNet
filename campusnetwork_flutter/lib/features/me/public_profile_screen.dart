@@ -7,6 +7,7 @@ import '../../core/models/models.dart';
 import '../../core/motion/liquid_motion.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/cn_pull_to_refresh.dart';
 import '../../core/widgets/morphism_widgets.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../auth/auth_provider.dart';
@@ -140,10 +141,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     ],
                   ),
                 )
-              : RefreshIndicator(
-                  color: cn.accent,
+              : CnPullToRefresh(
                   onRefresh: _load,
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                     children: [
                       // Portrait Hero Card (USER CLICK reference)
