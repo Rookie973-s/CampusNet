@@ -1002,7 +1002,7 @@
 html,body,#root{
   width:100%;
   max-width:100%;
-  overflow-x:hidden;
+  overflow-x:clip;
   overscroll-behavior-x:none;
   -webkit-text-size-adjust:100%;
   -webkit-tap-highlight-color:transparent;

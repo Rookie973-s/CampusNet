@@ -27,12 +27,29 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
   useEffect(() => {
     if (disabled) return undefined;
 
-    const getScrollTop = () =>
-      window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    const getScrollTop = (target) => {
+      const top = Math.max(
+        window.scrollY || 0,
+        window.pageYOffset || 0,
+        document.scrollingElement?.scrollTop || 0,
+        document.documentElement?.scrollTop || 0,
+        document.body?.scrollTop || 0,
+      );
+      if (top > 0) return top;
+      let el = target && target.nodeType === 1 ? target : null;
+      while (el && el !== document.body && el !== document.documentElement) {
+        if (el.scrollTop > 0) return el.scrollTop;
+        el = el.parentElement;
+      }
+      return 0;
+    };
 
     const onTouchStart = (e) => {
       if (refreshingRef.current || e.touches.length !== 1) return;
-      if (getScrollTop() > 2) return;
+      if (getScrollTop(e.target) > 1) {
+        dragging.current = false;
+        return;
+      }
       // Ignore drags starting inside open modals/drawers or text inputs
       const target = e.target;
       if (target && target.closest?.(".overlay, .mob-drawer, input, textarea, select")) return;
@@ -44,12 +61,30 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
 
     const onTouchMove = (e) => {
       if (!dragging.current || refreshingRef.current || e.touches.length !== 1) return;
+      // If the page scrolled at all, immediately yield to native scrolling!
+      if (getScrollTop(e.target) > 1) {
+        dragging.current = false;
+        lockedDir.current = null;
+        if (pullRef.current > 0) {
+          pullRef.current = 0;
+          setPull(0);
+          setArmed(false);
+        }
+        return;
+      }
+
       const dy = e.touches[0].clientY - startY.current;
       const dx = e.touches[0].clientX - startX.current;
 
       if (!lockedDir.current) {
-        if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
-        if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.35 && getScrollTop() <= 2) {
+        // Any upward swipe (scrolling down the feed) immediately yields to native scroll
+        if (dy < -4) {
+          lockedDir.current = "x";
+          dragging.current = false;
+          return;
+        }
+        if (Math.abs(dy) < 12 && Math.abs(dx) < 12) return;
+        if (dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.5 && getScrollTop(e.target) <= 1) {
           lockedDir.current = "y";
         } else {
           lockedDir.current = "x";
@@ -60,6 +95,9 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
 
       if (lockedDir.current !== "y") return;
       if (dy <= 0) {
+        // User reversed finger upward — release immediately so native scrolling works
+        lockedDir.current = null;
+        dragging.current = false;
         pullRef.current = 0;
         setPull(0);
         setArmed(false);
@@ -67,7 +105,7 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
       }
 
       // Rubber-band resistance matching native mobile pull feel
-      const damped = Math.min(MAX_PULL_PX, MAX_PULL_PX * (1 - Math.exp(-dy / 160)));
+      const damped = Math.min(MAX_PULL_PX, MAX_PULL_PX * (1 - Math.exp(-(dy - 10) / 160)));
       pullRef.current = damped;
       setPull(damped);
       setArmed(damped >= TRIGGER_PX);

@@ -107,7 +107,11 @@ class _CnPullToRefreshState extends State<CnPullToRefresh> with TickerProviderSt
         if (!_refreshing) _settleCtrl.stop();
       }
     } else if (n is OverscrollNotification) {
-      if (!_refreshing && _dragging && n.metrics.pixels <= 0.5 && n.overscroll < 0) {
+      if (!_refreshing &&
+          _dragging &&
+          n.metrics.extentBefore <= 0.5 &&
+          n.metrics.pixels <= n.metrics.minScrollExtent + 0.5 &&
+          n.overscroll < 0) {
         final resistance = 1.0 - (_pull / _maxPull).clamp(0.0, 0.82);
         final next = (_pull + (-n.overscroll * 0.58 * resistance)).clamp(0.0, _maxPull);
         final nowArmed = next >= widget.triggerDistance;
@@ -121,9 +125,9 @@ class _CnPullToRefreshState extends State<CnPullToRefresh> with TickerProviderSt
       }
     } else if (n is ScrollUpdateNotification) {
       if (!_refreshing && _dragging) {
-        if (n.metrics.pixels < 0) {
+        if (n.metrics.pixels < n.metrics.minScrollExtent) {
           // iOS BouncingScrollPhysics pull-down
-          final raw = (-n.metrics.pixels).clamp(0.0, _maxPull * 1.4);
+          final raw = (n.metrics.minScrollExtent - n.metrics.pixels).clamp(0.0, _maxPull * 1.4);
           final next = (_maxPull * (1 - math.exp(-raw / 95.0))).clamp(0.0, _maxPull);
           final nowArmed = next >= widget.triggerDistance;
           if (nowArmed && !_armed) {
