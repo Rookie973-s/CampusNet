@@ -44,6 +44,7 @@ import AiAskModal from "./modals/AiAskModal";
 import { fetchMe, logout as apiLogout, updateMe } from "./api/auth";
 import { tokenStore } from "./api/client";
 import { listNotifications, markAllRead as apiMarkAllRead, markRead as apiMarkRead, clearAllNotifications as apiClearAllNotifs } from "./api/notifications";
+import { resetBodyScrollLock } from "./utils/scrollLock";
 
 const ROUTES = {
   home: "/", feed: "/feed", sug: "/sug", staff: "/sug",
@@ -159,7 +160,13 @@ export default function App() {
   };
 
   useEffect(() => { document.documentElement.className = theme; try { localStorage.setItem("cc_theme", theme); } catch { /* ignore */ } }, [theme]);
-  useEffect(() => { setDrawerOpen(false); setViewQ(null); }, [location.pathname]);
+  useEffect(() => {
+    setDrawerOpen(false);
+    setViewQ(null);
+    if (!authOpen && !quickAsk && !chatOpen && !aiOpen && !guestPrompt) {
+      resetBodyScrollLock();
+    }
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogout = () => { apiLogout(); setUser(null); setNotifs([]); toast(t("toast.signedOut"), "info"); };
 

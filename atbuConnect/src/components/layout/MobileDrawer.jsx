@@ -10,6 +10,7 @@ import { TRENDING } from '../../data';
 import { listTrendingTopics } from '../../api/questions';
 import { useLiveApkUrl } from '../AndroidAppPrompt';
 import { useUniversity } from '../../university';
+import { lockBodyScroll } from '../../utils/scrollLock';
 
 function HamburgerIcon({ open }) {
   return (
@@ -45,45 +46,15 @@ function MobileDrawer({ open, onClose, page, onNav, user, onLogin, onLogout, onS
   const [topics, setTopics] = useState([]);
   const scrollBodyRef = useRef(null);
 
-  // §14.1 Bulletproof body scroll lock (iOS Safari, Android Chrome & Desktop — zero scroll bleed, zero layout shift)
+  // §14.1 Bulletproof ref-counted body scroll lock (iOS Safari, Android Chrome & Desktop)
   useEffect(() => {
     if (!open) return;
-    const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
-    const sbw = window.innerWidth - document.documentElement.clientWidth;
-    const prevBody = {
-      position: document.body.style.position,
-      top: document.body.style.top,
-      left: document.body.style.left,
-      right: document.body.style.right,
-      width: document.body.style.width,
-      overflow: document.body.style.overflow,
-      paddingRight: document.body.style.paddingRight,
-    };
-    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
-
-    document.documentElement.style.overscrollBehavior = "none";
-    document.body.style.position = "fixed";
-    document.body.style.top = `-${scrollY}px`;
-    document.body.style.left = "0";
-    document.body.style.right = "0";
-    document.body.style.width = "100%";
-    document.body.style.overflow = "hidden";
-    if (sbw > 0) document.body.style.paddingRight = `${sbw}px`;
-
+    const unlockScroll = lockBodyScroll({ freezePosition: true });
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
-
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
-      document.body.style.position = prevBody.position;
-      document.body.style.top = prevBody.top;
-      document.body.style.left = prevBody.left;
-      document.body.style.right = prevBody.right;
-      document.body.style.width = prevBody.width;
-      document.body.style.overflow = prevBody.overflow;
-      document.body.style.paddingRight = prevBody.paddingRight;
-      window.scrollTo(0, scrollY);
+      unlockScroll();
     };
   }, [open, onClose]);
 

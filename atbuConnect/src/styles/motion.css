@@ -425,10 +425,6 @@ a.btn:active,
 }
 
 /* ── Elastic Arch Pull-to-Refresh (Antigravity-style CampusNetwork logo breathing pulse) ── */
-html, body {
-  overscroll-behavior-y: contain;
-}
-
 @keyframes cnPtrBreath {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(0.95);

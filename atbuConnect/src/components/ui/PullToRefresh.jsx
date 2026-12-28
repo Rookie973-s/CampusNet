@@ -15,6 +15,7 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
   const [refreshing, setRefreshing] = useState(false);
   const [armed, setArmed] = useState(false);
 
+  const containerRef = useRef(null);
   const startY = useRef(0);
   const startX = useRef(0);
   const dragging = useRef(false);
@@ -25,7 +26,8 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
   onRefreshRef.current = onRefresh;
 
   useEffect(() => {
-    if (disabled) return undefined;
+    const el = containerRef.current;
+    if (disabled || !el) return undefined;
 
     const getScrollTop = (target) => {
       const top = Math.max(
@@ -36,10 +38,10 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
         document.body?.scrollTop || 0,
       );
       if (top > 0) return top;
-      let el = target && target.nodeType === 1 ? target : null;
-      while (el && el !== document.body && el !== document.documentElement) {
-        if (el.scrollTop > 0) return el.scrollTop;
-        el = el.parentElement;
+      let node = target && target.nodeType === 1 ? target : null;
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (node.scrollTop > 0) return node.scrollTop;
+        node = node.parentElement;
       }
       return 0;
     };
@@ -50,7 +52,6 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
         dragging.current = false;
         return;
       }
-      // Ignore drags starting inside open modals/drawers or text inputs
       const target = e.target;
       if (target && target.closest?.(".overlay, .mob-drawer, input, textarea, select")) return;
       startY.current = e.touches[0].clientY;
@@ -61,7 +62,6 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
 
     const onTouchMove = (e) => {
       if (!dragging.current || refreshingRef.current || e.touches.length !== 1) return;
-      // If the page scrolled at all, immediately yield to native scrolling!
       if (getScrollTop(e.target) > 1) {
         dragging.current = false;
         lockedDir.current = null;
@@ -77,14 +77,13 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
       const dx = e.touches[0].clientX - startX.current;
 
       if (!lockedDir.current) {
-        // Any upward swipe (scrolling down the feed) immediately yields to native scroll
         if (dy < -4) {
           lockedDir.current = "x";
           dragging.current = false;
           return;
         }
-        if (Math.abs(dy) < 12 && Math.abs(dx) < 12) return;
-        if (dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.5 && getScrollTop(e.target) <= 1) {
+        if (Math.abs(dy) < 14 && Math.abs(dx) < 14) return;
+        if (dy > 14 && Math.abs(dy) > Math.abs(dx) * 1.6 && getScrollTop(e.target) <= 1) {
           lockedDir.current = "y";
         } else {
           lockedDir.current = "x";
@@ -94,8 +93,7 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
       }
 
       if (lockedDir.current !== "y") return;
-      if (dy <= 0) {
-        // User reversed finger upward — release immediately so native scrolling works
+      if (dy <= 14) {
         lockedDir.current = null;
         dragging.current = false;
         pullRef.current = 0;
@@ -104,12 +102,11 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
         return;
       }
 
-      // Rubber-band resistance matching native mobile pull feel
-      const damped = Math.min(MAX_PULL_PX, MAX_PULL_PX * (1 - Math.exp(-(dy - 10) / 160)));
+      const damped = Math.min(MAX_PULL_PX, MAX_PULL_PX * (1 - Math.exp(-(dy - 14) / 160)));
       pullRef.current = damped;
       setPull(damped);
       setArmed(damped >= TRIGGER_PX);
-      if (e.cancelable) e.preventDefault();
+      if (damped > 2 && e.cancelable) e.preventDefault();
     };
 
     const onTouchEnd = async () => {
@@ -143,15 +140,15 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
       }
     };
 
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
     return () => {
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("touchcancel", onTouchEnd);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
     };
   }, [disabled]);
 
@@ -167,7 +164,7 @@ export default function PullToRefresh({ onRefresh, children, topOffset = 0, disa
   const pathD = `M 0 ${baseY} L ${midX - sh} ${baseY} C ${midX - sh * 0.42} ${baseY}, ${midX - sh * 0.28} ${peakY}, ${midX} ${peakY} C ${midX + sh * 0.28} ${peakY}, ${midX + sh * 0.42} ${baseY}, ${midX + sh} ${baseY} L 400 ${baseY}`;
 
   return (
-    <div style={{ position: "relative", width: "100%" }}>
+    <div ref={containerRef} style={{ position: "relative", width: "100%" }}>
       {active && (
         <div
           aria-live="polite"

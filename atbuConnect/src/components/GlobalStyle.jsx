@@ -3,9 +3,9 @@ const GlobalStyle = () => (
 @import url('https://fonts.googleapis.com/css2?family=MuseoModerno:wght@500;600;700;800;900&family=Outfit:wght@400;500;600;700;800&display=swap');
     :root{--font-display:'MuseoModerno','Outfit',system-ui,sans-serif;--font-body:'Outfit','MuseoModerno',system-ui,sans-serif}
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
-    body{font-family:var(--font-body);background:var(--bg);color:var(--txt);line-height:1.6;width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;transition:background .25s,color .25s}
-    #root{width:100%;max-width:100%;overflow-x:hidden}
+    html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent;width:100%;max-width:100%;overflow-x:clip;overscroll-behavior-x:none}
+    body{font-family:var(--font-body);background:var(--bg);color:var(--txt);line-height:1.6;width:100%;max-width:100%;overflow-x:clip;overscroll-behavior-x:none;transition:background .25s,color .25s}
+    #root{width:100%;max-width:100%;overflow-x:clip}
     h1,h2,h3,h4,h5{font-family:var(--font-display);line-height:1.22;letter-spacing:-.015em}
     a{text-decoration:none;color:inherit;cursor:pointer}
     button{cursor:pointer;background:none;border:none;font-family:inherit}
